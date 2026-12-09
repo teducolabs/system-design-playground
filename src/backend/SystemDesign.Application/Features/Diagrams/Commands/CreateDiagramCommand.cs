@@ -27,28 +27,21 @@ public sealed class CreateDiagramHandler(IRepository<Diagram> repository)
         if (DiagramContentValidator.Validate(request.JsonData) is { } invalid)
             return Result<DiagramDto>.Failure(invalid);
 
-        try
+        var count = await repository.CountAsync(d => d.OwnerId == request.OwnerId && !d.IsDeleted, cancellationToken);
+        if (count >= GuestQuotas.MaxDiagramsPerOwner)
+            return Result<DiagramDto>.Failure($"You can keep at most {GuestQuotas.MaxDiagramsPerOwner} projects. Delete some to create new ones.");
+
+        var diagram = new Diagram
         {
-            var count = await repository.CountAsync(d => d.OwnerId == request.OwnerId && !d.IsDeleted, cancellationToken);
-            if (count >= GuestQuotas.MaxDiagramsPerOwner)
-                return Result<DiagramDto>.Failure($"You can keep at most {GuestQuotas.MaxDiagramsPerOwner} projects. Delete some to create new ones.");
+            OwnerId = request.OwnerId,
+            Name = request.Name,
+            Description = request.Description,
+            JsonData = request.JsonData
+        };
 
-            var diagram = new Diagram
-            {
-                OwnerId = request.OwnerId,
-                Name = request.Name,
-                Description = request.Description,
-                JsonData = request.JsonData
-            };
+        var created = await repository.AddAsync(diagram, cancellationToken);
+        await repository.SaveChangesAsync(cancellationToken);
 
-            var created = await repository.AddAsync(diagram, cancellationToken);
-            await repository.SaveChangesAsync(cancellationToken);
-
-            return Result<DiagramDto>.Success(created.ToDto());
-        }
-        catch (Exception ex)
-        {
-            return Result<DiagramDto>.Failure($"Error creating diagram: {ex.Message}");
-        }
+        return Result<DiagramDto>.Success(created.ToDto());
     }
 }

@@ -2,7 +2,7 @@
  * API client. There are no accounts: every request carries the anonymous guest id of this browser
  * (X-Guest-Id, created and kept in localStorage), and the server returns only that guest's data.
  */
-import { getGuestId } from './localStore';
+import { getConsent, getGuestId } from './localStore';
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5209';
 
@@ -15,6 +15,8 @@ export async function fetchAPI<T>(endpoint: string, options: RequestInit = {}): 
       headers: {
         'Content-Type': 'application/json',
         'X-Guest-Id': getGuestId(),
+        // Lets the server delete a "this session only" workspace soon after it is abandoned
+        'X-Guest-Persistent': getConsent() === 'accepted' ? '1' : '0',
         ...options.headers,
       },
     });

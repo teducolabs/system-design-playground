@@ -75,6 +75,25 @@ namespace SystemDesign.Infrastructure.Persistence.Migrations
                     b.ToTable("Diagrams", (string)null);
                 });
 
+            modelBuilder.Entity("SystemDesign.Domain.Entities.GuestActivity", b =>
+                {
+                    b.Property<string>("OwnerId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("IsPersistent")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("OwnerId");
+
+                    b.HasIndex("IsPersistent", "LastSeenAt");
+
+                    b.ToTable("GuestActivities", (string)null);
+                });
+
             modelBuilder.Entity("SystemDesign.Domain.Entities.Scenario", b =>
                 {
                     b.Property<Guid>("Id")

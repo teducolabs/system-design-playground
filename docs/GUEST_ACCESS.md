@@ -60,6 +60,30 @@ The client IP comes from `X-Forwarded-For`, trusted only from loopback (nginx on
 vhost option), and `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Otherwise every visitor shares a
 Cloudflare IP and the per-IP limits hit everyone at once.
 
+## Data retention
+
+`DataRetentionService` (hosted in the API) runs `DataRetentionCleaner` daily, starting 5 minutes after startup.
+Each guest's last activity is kept in `GuestActivities` (written at most once per hour per guest), together with
+`IsPersistent` from the `X-Guest-Persistent` header (`1` = accepted storage, `0` = this session only; missing counts
+as `1`, so data is never removed early).
+
+| Deleted (hard delete, versions go with their diagram) | After | Setting |
+|---|---|---|
+| Diagrams of "this session only" guests | 7 days without activity | `DataRetention:SessionGuestDays` |
+| Diagrams of guests who accepted storage | 365 days without activity | `DataRetention:InactiveGuestDays` |
+| Diagrams without any activity record (older data) | 365 days since last change | `DataRetention:InactiveGuestDays` |
+| Soft-deleted diagrams | 30 days after deletion | `DataRetention:PurgeDeletedAfterDays` |
+
+`DataRetention:Enabled`, `IntervalHours` and `InitialDelaySeconds` control the job. The home page FAQ tells visitors
+about these periods; keep it in step when they change.
+
+## Errors
+
+Handlers do not catch exceptions. An unexpected error (database down, bug) is logged in full by the exception
+handler middleware, and the client gets `500 {"error": "Something went wrong on our side…", "traceId": "…"}`. The
+trace id matches the log entry. Malformed or oversized requests keep their 4xx status with a generic message. Client
+responses never contain exception text, SQL or stack traces.
+
 ## What is stored
 
 | Stored | Not stored |
@@ -68,7 +92,10 @@ Cloudflare IP and the per-IP limits hit everyone at once.
 | Created / updated timestamps | Raw IP addresses (Redis keys hold a hash and expire within 48 hours) |
 | | Cookies, analytics, tracking |
 
-Server access logs (nginx) are outside the app: configure their IP retention in the infrastructure repository.
+nginx logs for both SysLab vhosts are anonymized (`anonymize_logs: true` in `server-infrastructure-iac`): access
+logs keep only the /24 (IPv4) or /48 (IPv6) network, the path without query string and no referrer. They live in
+`/var/log/nginx/sites/<site>/` and are kept 14 days (`log_retention_days`). Error logs cannot be reformatted by nginx
+and contain the client IP, so they get the same 14-day retention.
 
 ## CORS and headers
 

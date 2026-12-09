@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.HttpOverrides;
 using SystemDesign.Api.Endpoints;
 using SystemDesign.Api.Guests;
 using SystemDesign.Api.RateLimiting;
+using SystemDesign.Api.Retention;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SystemDesign.Application;
 using SystemDesign.Infrastructure.Persistence;
 using Scalar.AspNetCore;
@@ -29,6 +31,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 // in-memory counters locally when no Redis connection string is set
 builder.Services.AddGuestRateLimiting(builder.Configuration, builder.Environment);
 
+// Activity throttle cache and the daily cleanup of abandoned guest data
+builder.Services.AddMemoryCache();
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.Configure<DataRetentionOptions>(builder.Configuration.GetSection(DataRetentionOptions.SectionName));
+builder.Services.AddHostedService<DataRetentionService>();
+
 // Configure JSON serialization for enums
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -51,7 +59,7 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins(corsOrigins)
               .WithMethods("GET", "POST", "PUT", "DELETE")
-              .WithHeaders("Content-Type", GuestId.HeaderName)
+              .WithHeaders("Content-Type", GuestId.HeaderName, GuestId.PersistentHeaderName)
               .WithExposedHeaders("Retry-After");
     });
 });
@@ -78,6 +86,32 @@ using (var scope = app.Services.CreateScope())
 // Configure the HTTP request pipeline.
 app.UseForwardedHeaders();
 
+// CORS before the exception handler, so error responses also carry CORS headers and the browser can read them
+app.UseCors();
+
+// Unhandled errors (database down, bugs): the middleware logs the full exception; the client only gets a generic
+// message and a trace id to quote, never exception text, SQL or stack traces.
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var error = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
+    var traceId = System.Diagnostics.Activity.Current?.Id ?? context.TraceIdentifier;
+
+    // Malformed or oversized requests are the client's fault: keep their 4xx status
+    if (error is BadHttpRequestException badRequest)
+    {
+        context.Response.StatusCode = badRequest.StatusCode;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = badRequest.StatusCode == StatusCodes.Status413PayloadTooLarge ? "The request is too large" : "The request is not valid",
+            traceId,
+        });
+        return;
+    }
+
+    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+    await context.Response.WriteAsJsonAsync(new { error = "Something went wrong on our side. Please try again.", traceId });
+}));
+
 app.Use(async (context, next) =>
 {
     context.Response.Headers.XContentTypeOptions = "nosniff";
@@ -85,7 +119,6 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.UseCors(); // Enable CORS for all environments
 
 if (app.Environment.IsDevelopment())
 {

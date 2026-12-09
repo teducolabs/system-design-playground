@@ -17,17 +17,10 @@ public sealed class GetScenariosByDiagramHandler(IRepository<Scenario> repositor
 {
     public async Task<Result<IEnumerable<ScenarioDto>>> Handle(GetScenariosByDiagramQuery request, CancellationToken cancellationToken)
     {
-        try
-        {
-            if (await OwnedDiagrams.FindAsync(diagramRepository, request.DiagramId, request.OwnerId, cancellationToken) is null)
-                return Result<IEnumerable<ScenarioDto>>.Failure(OwnedDiagrams.NotFound);
+        if (await OwnedDiagrams.FindAsync(diagramRepository, request.DiagramId, request.OwnerId, cancellationToken) is null)
+            return Result<IEnumerable<ScenarioDto>>.Failure(OwnedDiagrams.NotFound);
 
-            var scenarios = await repository.FindAsync(s => s.DiagramId == request.DiagramId && !s.IsDeleted, cancellationToken);
-            return Result<IEnumerable<ScenarioDto>>.Success(scenarios.ToDto());
-        }
-        catch (Exception ex)
-        {
-            return Result<IEnumerable<ScenarioDto>>.Failure($"Error getting scenarios: {ex.Message}");
-        }
+        var scenarios = await repository.FindAsync(s => s.DiagramId == request.DiagramId && !s.IsDeleted, cancellationToken);
+        return Result<IEnumerable<ScenarioDto>>.Success(scenarios.ToDto());
     }
 }

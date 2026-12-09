@@ -32,34 +32,27 @@ public sealed class SaveScenarioHandler(IRepository<Scenario> scenarioRepository
         if (DiagramContentValidator.Validate(request.ContentJson) is { } invalid)
             return Result<ScenarioDto>.Failure(invalid);
 
-        try
+        if (await OwnedDiagrams.FindAsync(diagramRepository, request.DiagramId, request.OwnerId, cancellationToken) is null)
+            return Result<ScenarioDto>.Failure(OwnedDiagrams.NotFound);
+
+        var count = await scenarioRepository.CountAsync(s => s.DiagramId == request.DiagramId && !s.IsDeleted, cancellationToken);
+        if (count >= GuestQuotas.MaxVersionsPerDiagram)
+            return Result<ScenarioDto>.Failure($"A project can have at most {GuestQuotas.MaxVersionsPerDiagram} versions.");
+
+        var scenario = new Scenario
         {
-            if (await OwnedDiagrams.FindAsync(diagramRepository, request.DiagramId, request.OwnerId, cancellationToken) is null)
-                return Result<ScenarioDto>.Failure(OwnedDiagrams.NotFound);
+            DiagramId = request.DiagramId,
+            Name = request.Name,
+            VersionTag = request.VersionTag,
+            ContentJson = request.ContentJson,
+            ChangeLog = request.ChangeLog,
+            ParentScenarioId = request.ParentScenarioId,
+            IsSnapshot = request.IsSnapshot
+        };
 
-            var count = await scenarioRepository.CountAsync(s => s.DiagramId == request.DiagramId && !s.IsDeleted, cancellationToken);
-            if (count >= GuestQuotas.MaxVersionsPerDiagram)
-                return Result<ScenarioDto>.Failure($"A project can have at most {GuestQuotas.MaxVersionsPerDiagram} versions.");
+        var created = await scenarioRepository.AddAsync(scenario, cancellationToken);
+        await scenarioRepository.SaveChangesAsync(cancellationToken);
 
-            var scenario = new Scenario
-            {
-                DiagramId = request.DiagramId,
-                Name = request.Name,
-                VersionTag = request.VersionTag,
-                ContentJson = request.ContentJson,
-                ChangeLog = request.ChangeLog,
-                ParentScenarioId = request.ParentScenarioId,
-                IsSnapshot = request.IsSnapshot
-            };
-
-            var created = await scenarioRepository.AddAsync(scenario, cancellationToken);
-            await scenarioRepository.SaveChangesAsync(cancellationToken);
-
-            return Result<ScenarioDto>.Success(created.ToDto());
-        }
-        catch (Exception ex)
-        {
-            return Result<ScenarioDto>.Failure($"Error saving scenario: {ex.Message}");
-        }
+        return Result<ScenarioDto>.Success(created.ToDto());
     }
 }

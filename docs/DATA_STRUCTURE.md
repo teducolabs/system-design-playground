@@ -6,6 +6,7 @@
 |---|---|---|
 | `Diagrams` | `Id`, `Name`, `Description`, `JsonData` (**jsonb**), `Version`, `OwnerId` (anonymous guest id), `CreatedAt`, `UpdatedAt`, `IsDeleted` | The working diagram. `Version` increments on every Save. |
 | `Scenarios` | `Id`, `DiagramId` (FK), `ParentScenarioId`, `Name`, `VersionTag`, `ChangeLog`, `ContentJson` (**jsonb**), `IsSnapshot`, `CreatedAt` | Snapshot versions ("Save version"). Used for restoring and comparing. |
+| `GuestActivities` | `OwnerId` (PK, guest id), `LastSeenAt`, `IsPersistent` | Last activity of each anonymous guest, for the cleanup of abandoned data (see [GUEST_ACCESS.md](GUEST_ACCESS.md)). |
 
 The `Runs` table was removed: the simulation runs in the browser, so run results are no longer stored on the server.
 

@@ -51,7 +51,7 @@ const STEPS = [
 const STORED = [
   'The diagrams you save: their names, descriptions, components and versions',
   'A random workspace id (for example guest-3f2b…), created by your browser. It is kept in local storage only if you accept',
-  'When each project was created and last changed',
+  'When each project was created and last changed, and when your workspace was last used',
 ];
 
 const NOT_STORED = [
@@ -76,6 +76,10 @@ const FAQ = [
   {
     q: 'Does SysLab use cookies?',
     a: 'No. It sets no cookies and loads no analytics or ad trackers. It only asks whether it may keep the anonymous workspace id (and your unsaved draft) in local storage. You can change or withdraw that choice at any time in Settings.',
+  },
+  {
+    q: 'How long are my projects kept?',
+    a: 'As long as you keep using them. A workspace that has not been used for 12 months is deleted, and a "This session only" workspace is deleted 7 days after its last use, since nobody can open it again once the tab is closed. Deleted projects are removed for good after 30 days.',
   },
   {
     q: 'What happens if I clear my browser data?',

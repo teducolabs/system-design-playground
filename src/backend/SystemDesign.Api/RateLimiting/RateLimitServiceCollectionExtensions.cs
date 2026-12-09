@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using StackExchange.Redis;
 
 namespace SystemDesign.Api.RateLimiting;
@@ -21,7 +22,7 @@ public static class RateLimitServiceCollectionExtensions
             if (environment.IsProduction())
                 throw new InvalidOperationException("ConnectionStrings:Redis must be set in Production (env ConnectionStrings__Redis)");
 
-            services.AddSingleton(TimeProvider.System);
+            services.TryAddSingleton(TimeProvider.System);
             services.AddSingleton<IRateLimitStore, MemoryRateLimitStore>();
             return services;
         }

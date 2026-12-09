@@ -17,18 +17,11 @@ public sealed class GetScenarioByIdHandler(IRepository<Scenario> repository, IRe
 {
     public async Task<Result<ScenarioDto>> Handle(GetScenarioByIdQuery request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var scenario = await repository.GetByIdAsync(request.Id, cancellationToken);
-            if (scenario is null || scenario.IsDeleted
-                || await OwnedDiagrams.FindAsync(diagramRepository, scenario.DiagramId, request.OwnerId, cancellationToken) is null)
-                return Result<ScenarioDto>.Failure("Scenario not found");
+        var scenario = await repository.GetByIdAsync(request.Id, cancellationToken);
+        if (scenario is null || scenario.IsDeleted
+            || await OwnedDiagrams.FindAsync(diagramRepository, scenario.DiagramId, request.OwnerId, cancellationToken) is null)
+            return Result<ScenarioDto>.Failure("Scenario not found");
 
-            return Result<ScenarioDto>.Success(scenario.ToDto());
-        }
-        catch (Exception ex)
-        {
-            return Result<ScenarioDto>.Failure($"Error getting scenario: {ex.Message}");
-        }
+        return Result<ScenarioDto>.Success(scenario.ToDto());
     }
 }

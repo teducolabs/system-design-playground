@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SystemDesign.Domain;
 using SystemDesign.Infrastructure.Repositories;
+using SystemDesign.Infrastructure.Retention;
 
 namespace SystemDesign.Infrastructure.Persistence;
 
@@ -33,6 +34,10 @@ public static class DependencyInjection
 
         // Register repositories
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+
+        // Guest activity and the cleanup of abandoned data
+        services.AddScoped<GuestActivityTracker>();
+        services.AddScoped<DataRetentionCleaner>();
 
         return services;
     }

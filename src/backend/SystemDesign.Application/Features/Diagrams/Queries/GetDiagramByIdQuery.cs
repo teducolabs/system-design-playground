@@ -17,16 +17,9 @@ public sealed class GetDiagramByIdHandler(IRepository<Diagram> repository)
 {
     public async Task<Result<DiagramDto>> Handle(GetDiagramByIdQuery request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var diagram = await OwnedDiagrams.FindAsync(repository, request.Id, request.OwnerId, cancellationToken);
-            return diagram is null
-                ? Result<DiagramDto>.Failure(OwnedDiagrams.NotFound)
-                : Result<DiagramDto>.Success(diagram.ToDto());
-        }
-        catch (Exception ex)
-        {
-            return Result<DiagramDto>.Failure($"Error getting diagram: {ex.Message}");
-        }
+        var diagram = await OwnedDiagrams.FindAsync(repository, request.Id, request.OwnerId, cancellationToken);
+        return diagram is null
+            ? Result<DiagramDto>.Failure(OwnedDiagrams.NotFound)
+            : Result<DiagramDto>.Success(diagram.ToDto());
     }
 }

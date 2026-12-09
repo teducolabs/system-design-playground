@@ -15,23 +15,16 @@ public sealed class DeleteDiagramHandler(IRepository<Diagram> repository)
 {
     public async Task<Result> Handle(DeleteDiagramCommand request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var diagram = await OwnedDiagrams.FindAsync(repository, request.Id, request.OwnerId, cancellationToken);
-            if (diagram is null)
-                return Result.Failure(OwnedDiagrams.NotFound);
+        var diagram = await OwnedDiagrams.FindAsync(repository, request.Id, request.OwnerId, cancellationToken);
+        if (diagram is null)
+            return Result.Failure(OwnedDiagrams.NotFound);
 
-            diagram.IsDeleted = true;
-            diagram.UpdatedAt = DateTime.UtcNow;
+        diagram.IsDeleted = true;
+        diagram.UpdatedAt = DateTime.UtcNow;
 
-            await repository.UpdateAsync(diagram, cancellationToken);
-            await repository.SaveChangesAsync(cancellationToken);
+        await repository.UpdateAsync(diagram, cancellationToken);
+        await repository.SaveChangesAsync(cancellationToken);
 
-            return Result.Success();
-        }
-        catch (Exception ex)
-        {
-            return Result.Failure($"Error deleting diagram: {ex.Message}");
-        }
+        return Result.Success();
     }
 }
