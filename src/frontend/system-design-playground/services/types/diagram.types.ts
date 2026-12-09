@@ -65,6 +65,8 @@ export interface NodeMetadata {
   kind?: ComponentKindId;
   componentId?: string;
   params?: ParamValues;
+  /** Availability zone: "a" | "b" | "c" */
+  zone?: string;
 }
 
 /**

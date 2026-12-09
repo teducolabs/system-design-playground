@@ -11,17 +11,22 @@
 
 import { MEMORY_KINDS, MESSAGING_KINDS, DATA_KINDS, queueWaitMs, specFor, type NodeSpec } from './models';
 import { createRng, exponential, normal, type Rng } from './random';
+import { loadMultiplier, type LoadProfileId } from './loadProfiles';
 import type {
   EdgeLiveStats,
   GlobalLiveStats,
   NodeLiveStats,
+  NodeSeriesValue,
   NodeLiveStatus,
   SeriesPoint,
   SimEdgeInput,
   SimGraph,
+  SimEvent,
+  SimEventKind,
   SimNodeInput,
   SimOptions,
   SimSnapshot,
+  ZoneId,
 } from './types';
 
 /** Độ dài một tick mô phỏng (giây) */
@@ -38,6 +43,9 @@ const DEFAULT_RESTART_SECONDS = 30;
 /** Request còn nằm trong hàng đợi chỉ giữ bộ đệm, tốn ít bộ nhớ hơn request đang xử lý */
 const QUEUED_REQUEST_MEMORY_SHARE = 0.25;
 const MAX_SERIES_POINTS = 3600;
+const MAX_EVENTS = 500;
+/** Hết từ chối request bao lâu thì coi là đã hồi phục (tránh báo bật/tắt liên tục) */
+const RECOVERY_SECONDS = 5;
 const FAIL = -1;
 
 const SMOOTH_ALPHA = 1 - Math.exp(-TICK_SECONDS / SMOOTHING_SECONDS);
@@ -85,7 +93,10 @@ interface RuntimeNode {
   down: boolean;
   downUntil: number;
   downReason: string | null;
-  killed: boolean;
+  /** Lý do bị ép ngừng (kill, zone outage); null nếu không */
+  forcedReason: string | null;
+  overloaded: boolean;
+  calmSince: number | null;
   instances: number;
   pending: Array<{ readyAt: number; count: number }>;
   lastScaleAt: number;
@@ -151,10 +162,63 @@ export class SimulationEngine {
   private globalSmooth = { offered: 0, failed: 0, completed: 0, inFlight: 0 };
   private series: SeriesPoint[] = [];
   private seriesCursor = 0;
+  private events: SimEvent[] = [];
+  private eventCursor = 0;
+  private nextEventId = 1;
+  private crashes = 0;
+  private loadProfile: LoadProfileId = 'baseline';
+  private loadProfileStart = 0;
+  private failedZones = new Set<ZoneId>();
 
   constructor(graph: SimGraph, options: SimOptions) {
     this.rng = createRng(options.seed);
+    this.loadProfile = options.loadProfile ?? 'baseline';
+    this.failedZones = new Set(options.failedZones ?? []);
     this.updateGraph(graph);
+  }
+
+  /** Số lần node bị crash từ đầu lần chạy - worker dùng cho tuỳ chọn "dừng ở lần crash đầu" */
+  get crashCount(): number {
+    return this.crashes;
+  }
+
+  /** Đổi kịch bản tải; kịch bản bắt đầu tính từ thời điểm hiện tại */
+  setLoadProfile(profile: LoadProfileId): void {
+    if (profile === this.loadProfile) return;
+    this.loadProfile = profile;
+    this.loadProfileStart = this.time;
+    this.emit('scenario', 'info', `Scenario changed: ${profile}`);
+  }
+
+  setFailedZones(zones: ZoneId[]): void {
+    const next = new Set(zones);
+    for (const zone of next) {
+      if (!this.failedZones.has(zone)) this.emit('zone', 'critical', `Zone ${zone.toUpperCase()} outage started`);
+    }
+    for (const zone of this.failedZones) {
+      if (!next.has(zone)) this.emit('zone', 'info', `Zone ${zone.toUpperCase()} restored`);
+    }
+    this.failedZones = next;
+  }
+
+  /** Sự kiện mới phát sinh kể từ lần gọi trước */
+  drainEvents(): SimEvent[] {
+    const events = this.events.slice(this.eventCursor);
+    this.eventCursor = this.events.length;
+    return events;
+  }
+
+  private emit(kind: SimEventKind, severity: SimEvent['severity'], message: string, nodeId?: string): void {
+    this.events.push({ id: this.nextEventId++, t: Math.round(this.time * 10) / 10, kind, severity, message, ...(nodeId ? { nodeId } : {}) });
+    if (this.events.length > MAX_EVENTS) {
+      const drop = this.events.length - MAX_EVENTS;
+      this.events.splice(0, drop);
+      this.eventCursor = Math.max(0, this.eventCursor - drop);
+    }
+  }
+
+  private currentLoadMultiplier(): number {
+    return loadMultiplier(this.loadProfile, this.time - this.loadProfileStart);
   }
 
   /** Thời gian mô phỏng đã trôi (giây) */
@@ -250,6 +314,7 @@ export class SimulationEngine {
 
     this.collectSamples(t);
     this.smoothAll();
+    this.detectOverload(t);
 
     this.tick += 1;
     if (Math.floor(this.time + 1e-9) > Math.floor(t + 1e-9)) {
@@ -266,7 +331,16 @@ export class SimulationEngine {
     for (const edge of this.edges) {
       edges[edge.input.id] = { rps: edge.smoothRps };
     }
-    return { time: this.time, global: this.globalStats(), nodes, edges, sourceCount: this.sources.length };
+    return {
+      time: this.time,
+      global: this.globalStats(),
+      nodes,
+      edges,
+      sourceCount: this.sources.length,
+      loadProfile: this.loadProfile,
+      loadMultiplier: this.currentLoadMultiplier(),
+      failedZones: [...this.failedZones].sort(),
+    };
   }
 
   /** Các điểm chuỗi thời gian (mỗi giây mô phỏng một điểm) chưa được lấy ra */
@@ -302,7 +376,9 @@ export class SimulationEngine {
       down: false,
       downUntil: 0,
       downReason: null,
-      killed: false,
+      forcedReason: null,
+      overloaded: false,
+      calmSince: null,
       instances: input.kind === 'serverGroup' ? this.initialInstances(input) : 1,
       pending: [],
       lastScaleAt: -Infinity,
@@ -373,10 +449,11 @@ export class SimulationEngine {
 
   private lifecycle(t: number): void {
     for (const node of this.order) {
-      if (node.down && !node.killed && t >= node.downUntil) {
+      if (node.down && node.forcedReason === null && t >= node.downUntil) {
         node.down = false;
         node.downReason = null;
         node.queue = 0;
+        this.emit('restart', 'info', `${node.input.label} restarted`, node.input.id);
       }
       if (node.input.kind === 'serverGroup') {
         this.autoscale(node, t);
@@ -388,8 +465,10 @@ export class SimulationEngine {
     const p = node.input.params;
     const ready = node.pending.filter((batch) => batch.readyAt <= t);
     if (ready.length > 0) {
-      node.instances += ready.reduce((sum, batch) => sum + batch.count, 0);
+      const count = ready.reduce((sum, batch) => sum + batch.count, 0);
+      node.instances += count;
       node.pending = node.pending.filter((batch) => batch.readyAt > t);
+      this.emit('instancesReady', 'info', `${node.input.label}: ${count} instance${count > 1 ? 's' : ''} ready (${node.instances} running)`, node.input.id);
     }
     if (node.down) return;
 
@@ -405,6 +484,7 @@ export class SimulationEngine {
       if (add > 0) {
         node.pending.push({ readyAt: t + p.instanceStartSec, count: add });
         node.lastScaleAt = t;
+        this.emit('scaleOut', 'info', `${node.input.label} scaling out: +${add} (ready in ${p.instanceStartSec}s)`, node.input.id);
       }
       node.lowSince = null;
       return;
@@ -416,6 +496,7 @@ export class SimulationEngine {
       if (t - node.lowSince >= SCALE_IN_DELAY_SECONDS) {
         node.instances -= 1;
         node.lowSince = t;
+        this.emit('scaleIn', 'info', `${node.input.label} scaled in to ${node.instances}`, node.input.id);
       }
     } else {
       node.lowSince = null;
@@ -440,9 +521,11 @@ export class SimulationEngine {
   /** Traffic source vòng kín: mỗi user chỉ có một request đang chờ */
   private sourceRate(node: RuntimeNode): number {
     const p = node.input.params;
+    const multiplier = this.currentLoadMultiplier();
     const latencyMs = Math.min(Math.max(node.latencyEstimateMs, 1), p.timeoutMs);
-    const closedLoopLimit = p.users / (latencyMs / 1000);
-    const rate = Math.min(p.requestsPerSecond, closedLoopLimit);
+    // Kịch bản tải nhân cả số user lẫn tốc độ mục tiêu: đám đông là thêm người, không chỉ thêm request
+    const closedLoopLimit = (p.users * multiplier) / (latencyMs / 1000);
+    const rate = Math.min(p.requestsPerSecond * multiplier, closedLoopLimit);
     // Dao động kiểu Poisson: số request mỗi tick lệch quanh kỳ vọng
     const expected = rate * TICK_SECONDS;
     const sd = Math.min(0.5, 1 / Math.sqrt(Math.max(expected, 1)));
@@ -453,15 +536,23 @@ export class SimulationEngine {
     node.lambda = lambda;
     const faults = node.input.faults;
 
-    if (faults?.killed) {
-      if (!node.killed) {
-        node.killed = true;
-        this.setDown(node, 'Killed (fault injection)', Infinity);
+    const zone = node.input.zone;
+    const forced = faults?.killed
+      ? 'Killed (fault injection)'
+      : zone && this.failedZones.has(zone)
+        ? `Zone ${zone.toUpperCase()} outage`
+        : null;
+    if (forced !== node.forcedReason) {
+      if (forced) {
+        this.setDown(node, forced, Infinity);
+        this.emit('fault', 'critical', `${node.input.label}: ${forced.toLowerCase()}`, node.input.id);
+      } else {
+        node.down = false;
+        node.downReason = null;
+        node.queue = 0;
+        this.emit('recovered', 'info', `${node.input.label} is back`, node.input.id);
       }
-    } else if (node.killed) {
-      node.killed = false;
-      node.down = false;
-      node.downReason = null;
+      node.forcedReason = forced;
     }
 
     if (node.down) {
@@ -612,12 +703,21 @@ export class SimulationEngine {
     const lost = inFlight;
     if (node.input.kind === 'serverGroup') {
       if (node.instances > 0) node.pending.push({ readyAt: t + p.instanceStartSec, count: node.instances });
+      this.crashes += 1;
+      this.emit('crash', 'critical', `${node.input.label}: ${node.instances} instance${node.instances === 1 ? '' : 's'} ran out of memory and crashed`, node.input.id);
       node.instances = 0;
       node.queue = 0;
       node.crashAlertUntil = t + Math.max(p.instanceStartSec, 5);
     } else {
       const restart = node.input.kind === 'server' ? p.autoRestartSec : DEFAULT_RESTART_SECONDS;
       this.setDown(node, 'Out of memory — crashed', restart > 0 ? t + restart : Infinity);
+      this.crashes += 1;
+      this.emit(
+        'crash',
+        'critical',
+        `${node.input.label} ran out of memory and crashed${restart > 0 ? ` (restarting in ${restart}s)` : ' (no auto-restart)'}`,
+        node.input.id
+      );
     }
     node.memoryMb = node.memoryLimitMb;
     return Math.max(lost, 1e-9);
@@ -947,6 +1047,31 @@ export class SimulationEngine {
     g.inFlight += a * (inFlight - g.inFlight);
   }
 
+  /** Báo khi node bắt đầu từ chối request và khi hết hẳn (có độ trễ để không báo liên tục) */
+  private detectOverload(t: number): void {
+    for (const node of this.order) {
+      if (node.isSource || node.down) continue;
+      const s = node.smooth;
+      const share = s.inRps > 1e-6 ? s.rejectRps / s.inRps : 0;
+      if (!node.overloaded) {
+        if (share > 0.01 && s.rejectRps > 0.1) {
+          node.overloaded = true;
+          node.calmSince = null;
+          this.emit('overload', 'warning', `${node.input.label}: ${node.spec.rejectAlert}`, node.input.id);
+        }
+      } else if (share < 0.001) {
+        if (node.calmSince === null) node.calmSince = t;
+        if (t - node.calmSince >= RECOVERY_SECONDS) {
+          node.overloaded = false;
+          node.calmSince = null;
+          this.emit('recovered', 'info', `${node.input.label} stopped rejecting requests`, node.input.id);
+        }
+      } else {
+        node.calmSince = null;
+      }
+    }
+  }
+
   private globalStats(): GlobalLiveStats {
     const latencies: number[] = [];
     let timeouts = 0;
@@ -980,7 +1105,14 @@ export class SimulationEngine {
   }
 
   private pushSeriesPoint(): void {
-    this.series.push({ t: Math.round(this.time), ...this.globalStats() });
+    const nodes: Record<string, NodeSeriesValue> = {};
+    for (const node of this.order) {
+      if (node.isSource) continue;
+      const value: NodeSeriesValue = { u: clamp01(node.smooth.util) };
+      if (node.memoryLimitMb > 0) value.m = clamp01(node.memoryMb / node.memoryLimitMb);
+      nodes[node.input.id] = value;
+    }
+    this.series.push({ t: Math.round(this.time), ...this.globalStats(), nodes });
     if (this.series.length > MAX_SERIES_POINTS) {
       const drop = this.series.length - MAX_SERIES_POINTS;
       this.series.splice(0, drop);

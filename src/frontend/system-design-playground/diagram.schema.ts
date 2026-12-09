@@ -1,5 +1,6 @@
 import type { Node as ReactFlowNode, Edge as ReactFlowEdge } from 'reactflow';
 import type { ComponentKindId, ParamValues } from './catalog/types';
+import type { ZoneId } from './simulation/types';
 
 /**
  * Node Categories - phân loại theo 5 nhóm chính
@@ -76,6 +77,8 @@ export interface CustomNodeData {
   componentId?: string;
   /** Tham số tài nguyên theo schema của kind */
   params?: ParamValues;
+  /** Availability zone (a/b/c) - dùng cho kịch bản zone outage */
+  zone?: ZoneId;
   /** Nhóm cũ (5 nhóm), suy ra từ kind - vẫn dùng cho phân tích tĩnh, AI, xuất k6 */
   category: NodeCategory;
   technologies?: string[];

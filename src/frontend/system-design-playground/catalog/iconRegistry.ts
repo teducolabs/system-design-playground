@@ -1,6 +1,10 @@
 import type React from 'react';
 import {
   Activity,
+  Laptop,
+  Handshake,
+  Gauge,
+  Bot,
   Box,
   Boxes,
   ChartColumn,
@@ -35,6 +39,10 @@ import {
 /** Tất cả icon mà catalog và các sơ đồ cũ có thể tham chiếu theo tên */
 export const ICONS: Record<string, React.FC<any>> = {
   Activity,
+  Laptop,
+  Handshake,
+  Gauge,
+  Bot,
   Box,
   Boxes,
   ChartColumn,

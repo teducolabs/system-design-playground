@@ -915,6 +915,1355 @@
       "params": {
         "latencyMs": 250
       }
+    },
+    {
+      "id": "desktop-app",
+      "label": "Desktop app",
+      "kind": "trafficSource",
+      "group": "clients",
+      "section": "clients",
+      "icon": "Laptop",
+      "params": {
+        "users": 200,
+        "requestsPerSecond": 40
+      }
+    },
+    {
+      "id": "smart-tv",
+      "label": "Smart TV apps",
+      "kind": "trafficSource",
+      "group": "clients",
+      "section": "clients",
+      "icon": "Tv",
+      "params": {
+        "users": 2000,
+        "requestsPerSecond": 100
+      }
+    },
+    {
+      "id": "partner-api-clients",
+      "label": "Partner API clients",
+      "kind": "trafficSource",
+      "group": "clients",
+      "section": "clients",
+      "icon": "Handshake",
+      "params": {
+        "users": 50,
+        "requestsPerSecond": 200,
+        "timeoutMs": 10000
+      }
+    },
+    {
+      "id": "web-crawlers",
+      "label": "Web crawlers",
+      "kind": "trafficSource",
+      "group": "clients",
+      "section": "clients",
+      "icon": "Bot",
+      "params": {
+        "users": 20,
+        "requestsPerSecond": 50,
+        "timeoutMs": 10000
+      }
+    },
+    {
+      "id": "load-test",
+      "label": "Load test (k6)",
+      "kind": "trafficSource",
+      "group": "clients",
+      "section": "clients",
+      "icon": "Gauge",
+      "params": {
+        "users": 1000,
+        "requestsPerSecond": 500,
+        "timeoutMs": 60000
+      }
+    },
+    {
+      "id": "apache-httpd",
+      "label": "Apache HTTP Server",
+      "kind": "server",
+      "group": "openSource",
+      "section": "compute",
+      "params": {
+        "cpuMsPerRequest": 15,
+        "baseMemoryMb": 256,
+        "memoryMbPerRequest": 8
+      }
+    },
+    {
+      "id": "php-fpm",
+      "label": "PHP-FPM",
+      "kind": "server",
+      "group": "openSource",
+      "section": "compute",
+      "params": {
+        "cpuMsPerRequest": 40,
+        "baseMemoryMb": 256,
+        "memoryMbPerRequest": 24,
+        "maxQueued": 500
+      }
+    },
+    {
+      "id": "ruby-puma",
+      "label": "Ruby (Puma)",
+      "kind": "server",
+      "group": "openSource",
+      "section": "compute",
+      "params": {
+        "cpuMsPerRequest": 45,
+        "baseMemoryMb": 512,
+        "memoryMbPerRequest": 12
+      }
+    },
+    {
+      "id": "elixir-phoenix",
+      "label": "Elixir / Phoenix",
+      "kind": "server",
+      "group": "openSource",
+      "section": "compute",
+      "params": {
+        "cpuMsPerRequest": 8,
+        "baseMemoryMb": 256,
+        "memoryMbPerRequest": 1
+      }
+    },
+    {
+      "id": "rust-axum",
+      "label": "Rust (Axum)",
+      "kind": "server",
+      "group": "openSource",
+      "section": "compute",
+      "params": {
+        "vcpu": 2,
+        "cpuMsPerRequest": 3,
+        "ramGb": 2,
+        "baseMemoryMb": 64,
+        "memoryMbPerRequest": 0.5
+      }
+    },
+    {
+      "id": "docker-swarm",
+      "label": "Docker Swarm",
+      "kind": "serverGroup",
+      "group": "openSource",
+      "section": "containers",
+      "params": {
+        "instanceStartSec": 15
+      }
+    },
+    {
+      "id": "nomad",
+      "label": "HashiCorp Nomad",
+      "kind": "serverGroup",
+      "group": "openSource",
+      "section": "containers",
+      "params": {
+        "instanceStartSec": 15
+      }
+    },
+    {
+      "id": "traefik",
+      "label": "Traefik",
+      "kind": "loadBalancer",
+      "group": "openSource",
+      "section": "networking",
+      "params": {
+        "overheadMs": 0.8
+      }
+    },
+    {
+      "id": "caddy",
+      "label": "Caddy",
+      "kind": "loadBalancer",
+      "group": "openSource",
+      "section": "networking",
+      "params": {
+        "overheadMs": 0.8
+      }
+    },
+    {
+      "id": "istio",
+      "label": "Istio (Envoy sidecar)",
+      "kind": "loadBalancer",
+      "group": "openSource",
+      "section": "networking",
+      "params": {
+        "overheadMs": 2
+      }
+    },
+    {
+      "id": "linkerd",
+      "label": "Linkerd",
+      "kind": "loadBalancer",
+      "group": "openSource",
+      "section": "networking",
+      "params": {
+        "overheadMs": 1
+      }
+    },
+    {
+      "id": "pgbouncer",
+      "label": "PgBouncer",
+      "kind": "loadBalancer",
+      "group": "openSource",
+      "section": "networking",
+      "params": {
+        "maxConnections": 10000,
+        "overheadMs": 0.2
+      }
+    },
+    {
+      "id": "proxysql",
+      "label": "ProxySQL",
+      "kind": "loadBalancer",
+      "group": "openSource",
+      "section": "networking",
+      "params": {
+        "maxConnections": 10000,
+        "overheadMs": 0.3
+      }
+    },
+    {
+      "id": "kong",
+      "label": "Kong Gateway",
+      "kind": "apiGateway",
+      "group": "openSource",
+      "section": "networking",
+      "params": {
+        "rateLimitPerSecond": 10000,
+        "overheadMs": 2
+      }
+    },
+    {
+      "id": "coredns",
+      "label": "CoreDNS",
+      "kind": "dns",
+      "group": "openSource",
+      "section": "networking",
+      "params": {
+        "lookupMs": 5
+      }
+    },
+    {
+      "id": "mariadb",
+      "label": "MariaDB",
+      "kind": "relationalDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "maxConnections": 151
+      }
+    },
+    {
+      "id": "sqlite",
+      "label": "SQLite",
+      "kind": "relationalDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "vcpu": 1,
+        "ramGb": 1,
+        "queryMs": 1,
+        "maxConnections": 1,
+        "storageGb": 10
+      }
+    },
+    {
+      "id": "cockroachdb",
+      "label": "CockroachDB",
+      "kind": "relationalDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "vcpu": 8,
+        "queryMs": 8,
+        "maxConnections": 1000,
+        "readReplicas": 2
+      }
+    },
+    {
+      "id": "yugabytedb",
+      "label": "YugabyteDB",
+      "kind": "relationalDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "vcpu": 8,
+        "queryMs": 7,
+        "maxConnections": 1000,
+        "readReplicas": 2
+      }
+    },
+    {
+      "id": "tidb",
+      "label": "TiDB",
+      "kind": "relationalDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "vcpu": 8,
+        "queryMs": 6,
+        "maxConnections": 1000,
+        "readReplicas": 2
+      }
+    },
+    {
+      "id": "vitess",
+      "label": "Vitess",
+      "kind": "relationalDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "vcpu": 16,
+        "queryMs": 6,
+        "maxConnections": 2000,
+        "readReplicas": 2
+      }
+    },
+    {
+      "id": "timescaledb",
+      "label": "TimescaleDB",
+      "kind": "relationalDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "queryMs": 10
+      }
+    },
+    {
+      "id": "microsoft-sql-server",
+      "label": "Microsoft SQL Server",
+      "kind": "relationalDb",
+      "group": "more",
+      "section": "databases",
+      "params": {
+        "maxConnections": 32767
+      }
+    },
+    {
+      "id": "couchbase",
+      "label": "Couchbase",
+      "kind": "documentDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "queryMs": 2,
+        "shards": 3
+      }
+    },
+    {
+      "id": "neo4j",
+      "label": "Neo4j",
+      "kind": "documentDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "queryMs": 15
+      }
+    },
+    {
+      "id": "influxdb",
+      "label": "InfluxDB",
+      "kind": "documentDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "queryMs": 10
+      }
+    },
+    {
+      "id": "etcd",
+      "label": "etcd",
+      "kind": "keyValueDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "readMs": 2,
+        "writeMs": 8,
+        "maxOpsPerSecond": 10000
+      }
+    },
+    {
+      "id": "consul",
+      "label": "Consul KV",
+      "kind": "keyValueDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "readMs": 2,
+        "writeMs": 10,
+        "maxOpsPerSecond": 5000
+      }
+    },
+    {
+      "id": "scylladb",
+      "label": "ScyllaDB",
+      "kind": "wideColumnDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "readMs": 1,
+        "writeMs": 1,
+        "maxOpsPerSecondPerNode": 50000
+      }
+    },
+    {
+      "id": "apache-hbase",
+      "label": "Apache HBase",
+      "kind": "wideColumnDb",
+      "group": "openSource",
+      "section": "databases",
+      "params": {
+        "readMs": 5,
+        "writeMs": 3
+      }
+    },
+    {
+      "id": "valkey",
+      "label": "Valkey",
+      "kind": "cache",
+      "group": "openSource",
+      "section": "caching"
+    },
+    {
+      "id": "keydb",
+      "label": "KeyDB",
+      "kind": "cache",
+      "group": "openSource",
+      "section": "caching",
+      "params": {
+        "maxOpsPerSecond": 150000
+      }
+    },
+    {
+      "id": "dragonfly",
+      "label": "Dragonfly",
+      "kind": "cache",
+      "group": "openSource",
+      "section": "caching",
+      "params": {
+        "maxOpsPerSecond": 500000
+      }
+    },
+    {
+      "id": "apache-activemq",
+      "label": "Apache ActiveMQ",
+      "kind": "queue",
+      "group": "openSource",
+      "section": "messaging",
+      "params": {
+        "deliveryMs": 5,
+        "maxReceivesPerSecond": 5000
+      }
+    },
+    {
+      "id": "apache-pulsar",
+      "label": "Apache Pulsar",
+      "kind": "eventStream",
+      "group": "openSource",
+      "section": "messaging",
+      "params": {
+        "partitions": 12,
+        "appendMs": 4
+      }
+    },
+    {
+      "id": "redpanda",
+      "label": "Redpanda",
+      "kind": "eventStream",
+      "group": "openSource",
+      "section": "messaging",
+      "params": {
+        "partitions": 12,
+        "appendMs": 2,
+        "maxWritePerSecondPerPartition": 3000
+      }
+    },
+    {
+      "id": "opensearch",
+      "label": "OpenSearch",
+      "kind": "searchEngine",
+      "group": "openSource",
+      "section": "search"
+    },
+    {
+      "id": "apache-solr",
+      "label": "Apache Solr",
+      "kind": "searchEngine",
+      "group": "openSource",
+      "section": "search",
+      "params": {
+        "queryMs": 25
+      }
+    },
+    {
+      "id": "meilisearch",
+      "label": "Meilisearch",
+      "kind": "searchEngine",
+      "group": "openSource",
+      "section": "search",
+      "params": {
+        "nodes": 1,
+        "queryMs": 10,
+        "maxQueriesPerSecondPerNode": 1000
+      }
+    },
+    {
+      "id": "typesense",
+      "label": "Typesense",
+      "kind": "searchEngine",
+      "group": "openSource",
+      "section": "search",
+      "params": {
+        "nodes": 1,
+        "queryMs": 5,
+        "maxQueriesPerSecondPerNode": 2000
+      }
+    },
+    {
+      "id": "qdrant",
+      "label": "Qdrant (vector)",
+      "kind": "searchEngine",
+      "group": "openSource",
+      "section": "search",
+      "params": {
+        "nodes": 1,
+        "queryMs": 20,
+        "maxQueriesPerSecondPerNode": 500
+      }
+    },
+    {
+      "id": "milvus",
+      "label": "Milvus (vector)",
+      "kind": "searchEngine",
+      "group": "openSource",
+      "section": "search",
+      "params": {
+        "nodes": 3,
+        "queryMs": 25
+      }
+    },
+    {
+      "id": "weaviate",
+      "label": "Weaviate (vector)",
+      "kind": "searchEngine",
+      "group": "openSource",
+      "section": "search",
+      "params": {
+        "nodes": 1,
+        "queryMs": 30,
+        "maxQueriesPerSecondPerNode": 300
+      }
+    },
+    {
+      "id": "apache-druid",
+      "label": "Apache Druid",
+      "kind": "analytics",
+      "group": "openSource",
+      "section": "search",
+      "params": {
+        "queryMs": 500,
+        "maxConcurrentQueries": 50
+      }
+    },
+    {
+      "id": "aws-lightsail",
+      "label": "Amazon Lightsail",
+      "kind": "server",
+      "group": "aws",
+      "section": "compute",
+      "params": {
+        "vcpu": 2,
+        "ramGb": 4
+      }
+    },
+    {
+      "id": "aws-elastic-beanstalk",
+      "label": "AWS Elastic Beanstalk",
+      "kind": "serverGroup",
+      "group": "aws",
+      "section": "compute",
+      "params": {
+        "instanceStartSec": 90
+      }
+    },
+    {
+      "id": "aws-fargate",
+      "label": "AWS Fargate",
+      "kind": "serverGroup",
+      "group": "aws",
+      "section": "containers",
+      "params": {
+        "instanceStartSec": 45
+      }
+    },
+    {
+      "id": "aws-batch",
+      "label": "AWS Batch",
+      "kind": "worker",
+      "group": "aws",
+      "section": "compute",
+      "params": {
+        "concurrency": 50
+      }
+    },
+    {
+      "id": "aws-step-functions",
+      "label": "AWS Step Functions",
+      "kind": "worker",
+      "group": "aws",
+      "section": "compute",
+      "params": {
+        "vcpu": 8,
+        "cpuMsPerRequest": 25,
+        "concurrency": 1000
+      }
+    },
+    {
+      "id": "aws-sagemaker-endpoint",
+      "label": "SageMaker endpoint",
+      "kind": "server",
+      "group": "aws",
+      "section": "compute",
+      "params": {
+        "vcpu": 8,
+        "cpuMsPerRequest": 120,
+        "ramGb": 32,
+        "baseMemoryMb": 8192,
+        "memoryMbPerRequest": 64,
+        "maxQueued": 200
+      }
+    },
+    {
+      "id": "aws-nlb",
+      "label": "Network Load Balancer",
+      "kind": "loadBalancer",
+      "group": "aws",
+      "section": "networking",
+      "params": {
+        "maxConnections": 1000000,
+        "overheadMs": 0.2
+      }
+    },
+    {
+      "id": "aws-global-accelerator",
+      "label": "AWS Global Accelerator",
+      "kind": "loadBalancer",
+      "group": "aws",
+      "section": "networking",
+      "params": {
+        "maxConnections": 1000000,
+        "overheadMs": 5
+      }
+    },
+    {
+      "id": "aws-rds-proxy",
+      "label": "Amazon RDS Proxy",
+      "kind": "loadBalancer",
+      "group": "aws",
+      "section": "networking",
+      "params": {
+        "maxConnections": 5000,
+        "overheadMs": 1
+      }
+    },
+    {
+      "id": "aws-documentdb",
+      "label": "Amazon DocumentDB",
+      "kind": "documentDb",
+      "group": "aws",
+      "section": "databases",
+      "params": {
+        "queryMs": 5
+      }
+    },
+    {
+      "id": "aws-keyspaces",
+      "label": "Amazon Keyspaces",
+      "kind": "wideColumnDb",
+      "group": "aws",
+      "section": "databases",
+      "params": {
+        "readMs": 6,
+        "writeMs": 6
+      }
+    },
+    {
+      "id": "aws-neptune",
+      "label": "Amazon Neptune",
+      "kind": "documentDb",
+      "group": "aws",
+      "section": "databases",
+      "params": {
+        "queryMs": 20
+      }
+    },
+    {
+      "id": "aws-timestream",
+      "label": "Amazon Timestream",
+      "kind": "documentDb",
+      "group": "aws",
+      "section": "databases",
+      "params": {
+        "queryMs": 50
+      }
+    },
+    {
+      "id": "aws-memorydb",
+      "label": "Amazon MemoryDB",
+      "kind": "cache",
+      "group": "aws",
+      "section": "caching",
+      "params": {
+        "opMs": 2
+      }
+    },
+    {
+      "id": "aws-mq",
+      "label": "Amazon MQ",
+      "kind": "queue",
+      "group": "aws",
+      "section": "messaging",
+      "params": {
+        "deliveryMs": 10,
+        "maxReceivesPerSecond": 1000
+      }
+    },
+    {
+      "id": "aws-eventbridge",
+      "label": "Amazon EventBridge",
+      "kind": "pubSub",
+      "group": "aws",
+      "section": "messaging",
+      "params": {
+        "publishMs": 25,
+        "fanoutDelayMs": 200
+      }
+    },
+    {
+      "id": "aws-athena",
+      "label": "Amazon Athena",
+      "kind": "analytics",
+      "group": "aws",
+      "section": "search",
+      "params": {
+        "queryMs": 3000,
+        "maxConcurrentQueries": 20
+      }
+    },
+    {
+      "id": "aws-emr",
+      "label": "Amazon EMR",
+      "kind": "analytics",
+      "group": "aws",
+      "section": "search",
+      "params": {
+        "queryMs": 5000,
+        "maxConcurrentQueries": 10
+      }
+    },
+    {
+      "id": "aws-cognito",
+      "label": "Amazon Cognito",
+      "kind": "externalApi",
+      "group": "aws",
+      "section": "external",
+      "params": {
+        "latencyMs": 80,
+        "rateLimitPerSecond": 120
+      }
+    },
+    {
+      "id": "aws-bedrock",
+      "label": "Amazon Bedrock",
+      "kind": "externalApi",
+      "group": "aws",
+      "section": "external",
+      "params": {
+        "latencyMs": 1500,
+        "rateLimitPerSecond": 20
+      }
+    },
+    {
+      "id": "azure-container-apps",
+      "label": "Azure Container Apps",
+      "kind": "serverGroup",
+      "group": "azure",
+      "section": "containers",
+      "params": {
+        "minInstances": 0,
+        "instanceStartSec": 10
+      }
+    },
+    {
+      "id": "azure-load-balancer",
+      "label": "Azure Load Balancer",
+      "kind": "loadBalancer",
+      "group": "azure",
+      "section": "networking",
+      "params": {
+        "maxConnections": 1000000,
+        "overheadMs": 0.3
+      }
+    },
+    {
+      "id": "azure-dns",
+      "label": "Azure DNS / Traffic Manager",
+      "kind": "dns",
+      "group": "azure",
+      "section": "networking"
+    },
+    {
+      "id": "azure-db-postgres-mysql",
+      "label": "Azure Database for PostgreSQL / MySQL",
+      "kind": "relationalDb",
+      "group": "azure",
+      "section": "databases"
+    },
+    {
+      "id": "azure-queue-storage",
+      "label": "Azure Queue Storage",
+      "kind": "queue",
+      "group": "azure",
+      "section": "messaging",
+      "params": {
+        "deliveryMs": 20,
+        "maxReceivesPerSecond": 2000
+      }
+    },
+    {
+      "id": "azure-event-grid",
+      "label": "Azure Event Grid",
+      "kind": "pubSub",
+      "group": "azure",
+      "section": "messaging",
+      "params": {
+        "publishMs": 20,
+        "fanoutDelayMs": 100
+      }
+    },
+    {
+      "id": "azure-ai-search",
+      "label": "Azure AI Search",
+      "kind": "searchEngine",
+      "group": "azure",
+      "section": "search",
+      "params": {
+        "nodes": 2,
+        "queryMs": 40
+      }
+    },
+    {
+      "id": "azure-synapse",
+      "label": "Azure Synapse Analytics",
+      "kind": "analytics",
+      "group": "azure",
+      "section": "search",
+      "params": {
+        "queryMs": 2500
+      }
+    },
+    {
+      "id": "azure-entra-id",
+      "label": "Microsoft Entra ID",
+      "kind": "externalApi",
+      "group": "azure",
+      "section": "external",
+      "params": {
+        "latencyMs": 100,
+        "rateLimitPerSecond": 200
+      }
+    },
+    {
+      "id": "azure-openai",
+      "label": "Azure OpenAI",
+      "kind": "externalApi",
+      "group": "azure",
+      "section": "external",
+      "params": {
+        "latencyMs": 1500,
+        "rateLimitPerSecond": 20
+      }
+    },
+    {
+      "id": "gcp-app-engine",
+      "label": "App Engine",
+      "kind": "serverGroup",
+      "group": "gcp",
+      "section": "compute",
+      "params": {
+        "minInstances": 1,
+        "instanceStartSec": 20
+      }
+    },
+    {
+      "id": "gcp-managed-instance-groups",
+      "label": "Managed Instance Groups",
+      "kind": "serverGroup",
+      "group": "gcp",
+      "section": "compute"
+    },
+    {
+      "id": "gcp-dataflow",
+      "label": "Dataflow",
+      "kind": "worker",
+      "group": "gcp",
+      "section": "compute",
+      "params": {
+        "vcpu": 8,
+        "cpuMsPerRequest": 50,
+        "concurrency": 100
+      }
+    },
+    {
+      "id": "gcp-apigee",
+      "label": "Apigee",
+      "kind": "apiGateway",
+      "group": "gcp",
+      "section": "networking",
+      "params": {
+        "overheadMs": 10
+      }
+    },
+    {
+      "id": "gcp-cloud-dns",
+      "label": "Cloud DNS",
+      "kind": "dns",
+      "group": "gcp",
+      "section": "networking"
+    },
+    {
+      "id": "gcp-firebase-hosting",
+      "label": "Firebase Hosting",
+      "kind": "cdn",
+      "group": "gcp",
+      "section": "networking",
+      "params": {
+        "cacheHitRatio": 0.95
+      }
+    },
+    {
+      "id": "gcp-alloydb",
+      "label": "AlloyDB for PostgreSQL",
+      "kind": "relationalDb",
+      "group": "gcp",
+      "section": "databases",
+      "params": {
+        "vcpu": 8,
+        "queryMs": 3,
+        "maxConnections": 1000,
+        "readReplicas": 1
+      }
+    },
+    {
+      "id": "gcp-spanner",
+      "label": "Cloud Spanner",
+      "kind": "relationalDb",
+      "group": "gcp",
+      "section": "databases",
+      "params": {
+        "vcpu": 8,
+        "queryMs": 8,
+        "maxConnections": 10000,
+        "readReplicas": 2
+      }
+    },
+    {
+      "id": "gcp-firebase-realtime-db",
+      "label": "Firebase Realtime Database",
+      "kind": "documentDb",
+      "group": "gcp",
+      "section": "databases",
+      "params": {
+        "queryMs": 30,
+        "maxConnections": 200000
+      }
+    },
+    {
+      "id": "gcp-cloud-tasks",
+      "label": "Cloud Tasks",
+      "kind": "queue",
+      "group": "gcp",
+      "section": "messaging",
+      "params": {
+        "deliveryMs": 50,
+        "maxReceivesPerSecond": 500
+      }
+    },
+    {
+      "id": "gcp-eventarc",
+      "label": "Eventarc",
+      "kind": "pubSub",
+      "group": "gcp",
+      "section": "messaging",
+      "params": {
+        "publishMs": 30,
+        "fanoutDelayMs": 150
+      }
+    },
+    {
+      "id": "gcp-firebase-auth",
+      "label": "Firebase Authentication",
+      "kind": "externalApi",
+      "group": "gcp",
+      "section": "external",
+      "params": {
+        "latencyMs": 90,
+        "rateLimitPerSecond": 300
+      }
+    },
+    {
+      "id": "gcp-fcm",
+      "label": "Firebase Cloud Messaging",
+      "kind": "externalApi",
+      "group": "gcp",
+      "section": "external",
+      "params": {
+        "latencyMs": 150,
+        "rateLimitPerSecond": 600
+      }
+    },
+    {
+      "id": "gcp-vertex-ai",
+      "label": "Vertex AI",
+      "kind": "externalApi",
+      "group": "gcp",
+      "section": "external",
+      "params": {
+        "latencyMs": 1500,
+        "rateLimitPerSecond": 20
+      }
+    },
+    {
+      "id": "akamai",
+      "label": "Akamai",
+      "kind": "cdn",
+      "group": "more",
+      "section": "networking",
+      "params": {
+        "cacheHitRatio": 0.9,
+        "edgeLatencyMs": 12
+      }
+    },
+    {
+      "id": "fastly",
+      "label": "Fastly",
+      "kind": "cdn",
+      "group": "more",
+      "section": "networking",
+      "params": {
+        "cacheHitRatio": 0.9,
+        "edgeLatencyMs": 10
+      }
+    },
+    {
+      "id": "cloudflare-load-balancing",
+      "label": "Cloudflare Load Balancing",
+      "kind": "loadBalancer",
+      "group": "more",
+      "section": "networking",
+      "params": {
+        "maxConnections": 1000000,
+        "overheadMs": 3
+      }
+    },
+    {
+      "id": "vercel-functions",
+      "label": "Vercel Functions",
+      "kind": "serverlessFunction",
+      "group": "more",
+      "section": "compute",
+      "params": {
+        "coldStartMs": 250
+      }
+    },
+    {
+      "id": "netlify-functions",
+      "label": "Netlify Functions",
+      "kind": "serverlessFunction",
+      "group": "more",
+      "section": "compute",
+      "params": {
+        "coldStartMs": 300
+      }
+    },
+    {
+      "id": "fly-io-machines",
+      "label": "Fly.io Machines",
+      "kind": "serverGroup",
+      "group": "more",
+      "section": "compute",
+      "params": {
+        "minInstances": 0,
+        "instanceStartSec": 3
+      }
+    },
+    {
+      "id": "render",
+      "label": "Render",
+      "kind": "serverGroup",
+      "group": "more",
+      "section": "compute",
+      "params": {
+        "instanceStartSec": 60
+      }
+    },
+    {
+      "id": "railway",
+      "label": "Railway",
+      "kind": "serverGroup",
+      "group": "more",
+      "section": "compute",
+      "params": {
+        "instanceStartSec": 30
+      }
+    },
+    {
+      "id": "heroku-dynos",
+      "label": "Heroku Dynos",
+      "kind": "serverGroup",
+      "group": "more",
+      "section": "compute",
+      "params": {
+        "instanceStartSec": 30
+      }
+    },
+    {
+      "id": "digitalocean-droplet",
+      "label": "DigitalOcean Droplet",
+      "kind": "server",
+      "group": "more",
+      "section": "compute",
+      "params": {
+        "vcpu": 2,
+        "ramGb": 4
+      }
+    },
+    {
+      "id": "akamai-linode",
+      "label": "Akamai Cloud (Linode)",
+      "kind": "server",
+      "group": "more",
+      "section": "compute",
+      "params": {
+        "vcpu": 2,
+        "ramGb": 4
+      }
+    },
+    {
+      "id": "hetzner-cloud",
+      "label": "Hetzner Cloud",
+      "kind": "server",
+      "group": "more",
+      "section": "compute"
+    },
+    {
+      "id": "alibaba-ecs",
+      "label": "Alibaba Cloud ECS",
+      "kind": "server",
+      "group": "more",
+      "section": "compute"
+    },
+    {
+      "id": "tencent-cvm",
+      "label": "Tencent Cloud CVM",
+      "kind": "server",
+      "group": "more",
+      "section": "compute"
+    },
+    {
+      "id": "mongodb-atlas",
+      "label": "MongoDB Atlas",
+      "kind": "documentDb",
+      "group": "more",
+      "section": "databases",
+      "params": {
+        "shards": 2
+      }
+    },
+    {
+      "id": "planetscale",
+      "label": "PlanetScale",
+      "kind": "relationalDb",
+      "group": "more",
+      "section": "databases",
+      "params": {
+        "maxConnections": 10000,
+        "readReplicas": 1
+      }
+    },
+    {
+      "id": "neon",
+      "label": "Neon",
+      "kind": "relationalDb",
+      "group": "more",
+      "section": "databases",
+      "params": {
+        "vcpu": 2,
+        "maxConnections": 10000
+      }
+    },
+    {
+      "id": "supabase",
+      "label": "Supabase",
+      "kind": "relationalDb",
+      "group": "more",
+      "section": "databases",
+      "params": {
+        "vcpu": 2,
+        "maxConnections": 200
+      }
+    },
+    {
+      "id": "digitalocean-managed-db",
+      "label": "DigitalOcean Managed Databases",
+      "kind": "relationalDb",
+      "group": "more",
+      "section": "databases",
+      "params": {
+        "vcpu": 2,
+        "ramGb": 4,
+        "maxConnections": 97
+      }
+    },
+    {
+      "id": "oracle-database",
+      "label": "Oracle Database",
+      "kind": "relationalDb",
+      "group": "more",
+      "section": "databases",
+      "params": {
+        "vcpu": 16,
+        "ramGb": 64,
+        "maxConnections": 2000
+      }
+    },
+    {
+      "id": "oracle-autonomous-db",
+      "label": "Oracle Autonomous Database",
+      "kind": "relationalDb",
+      "group": "more",
+      "section": "databases",
+      "params": {
+        "vcpu": 8,
+        "maxConnections": 3000
+      }
+    },
+    {
+      "id": "redis-cloud",
+      "label": "Redis Cloud",
+      "kind": "cache",
+      "group": "more",
+      "section": "caching",
+      "params": {
+        "maxOpsPerSecond": 100000
+      }
+    },
+    {
+      "id": "upstash-redis",
+      "label": "Upstash Redis",
+      "kind": "cache",
+      "group": "more",
+      "section": "caching",
+      "params": {
+        "opMs": 5,
+        "maxOpsPerSecond": 10000
+      }
+    },
+    {
+      "id": "confluent-cloud",
+      "label": "Confluent Cloud",
+      "kind": "eventStream",
+      "group": "more",
+      "section": "messaging",
+      "params": {
+        "partitions": 12
+      }
+    },
+    {
+      "id": "elastic-cloud",
+      "label": "Elastic Cloud",
+      "kind": "searchEngine",
+      "group": "more",
+      "section": "search"
+    },
+    {
+      "id": "snowflake",
+      "label": "Snowflake",
+      "kind": "analytics",
+      "group": "more",
+      "section": "search",
+      "params": {
+        "queryMs": 1500,
+        "maxConcurrentQueries": 8
+      }
+    },
+    {
+      "id": "databricks",
+      "label": "Databricks",
+      "kind": "analytics",
+      "group": "more",
+      "section": "search",
+      "params": {
+        "queryMs": 2000,
+        "maxConcurrentQueries": 20
+      }
+    },
+    {
+      "id": "sendgrid",
+      "label": "SendGrid",
+      "kind": "externalApi",
+      "group": "more",
+      "section": "external",
+      "params": {
+        "latencyMs": 200,
+        "rateLimitPerSecond": 600
+      }
+    },
+    {
+      "id": "openai-api",
+      "label": "OpenAI API",
+      "kind": "externalApi",
+      "group": "more",
+      "section": "external",
+      "params": {
+        "latencyMs": 1200,
+        "rateLimitPerSecond": 50
+      }
+    },
+    {
+      "id": "claude-api",
+      "label": "Claude API",
+      "kind": "externalApi",
+      "group": "more",
+      "section": "external",
+      "params": {
+        "latencyMs": 1200,
+        "rateLimitPerSecond": 50
+      }
+    },
+    {
+      "id": "apple-push-notifications",
+      "label": "Apple Push Notification service",
+      "kind": "externalApi",
+      "group": "more",
+      "section": "external",
+      "params": {
+        "latencyMs": 150,
+        "rateLimitPerSecond": 1000
+      }
+    },
+    {
+      "id": "paypal",
+      "label": "PayPal",
+      "kind": "externalApi",
+      "group": "more",
+      "section": "external",
+      "params": {
+        "latencyMs": 400,
+        "rateLimitPerSecond": 50
+      }
     }
   ]
 }

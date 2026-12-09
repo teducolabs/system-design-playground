@@ -20,14 +20,21 @@ let debtSeconds = 0;
 let lastLoopAt = 0;
 let lastPostAt = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
+let pauseOnCrash = false;
 
 function post(message: WorkerResponse): void {
   self.postMessage(message);
 }
 
-function postSnapshot(): void {
+function postSnapshot(pausedReason?: string): void {
   if (!engine) return;
-  post({ type: 'snapshot', snapshot: engine.snapshot(), series: engine.drainSeries() });
+  post({
+    type: 'snapshot',
+    snapshot: engine.snapshot(),
+    series: engine.drainSeries(),
+    events: engine.drainEvents(),
+    ...(pausedReason ? { pausedReason } : {}),
+  });
   lastPostAt = performance.now();
 }
 
@@ -46,7 +53,17 @@ function loop(): void {
     } else {
       debtSeconds -= ticks * TICK_SECONDS;
     }
-    for (let i = 0; i < ticks; i++) engine.step();
+    const crashesBefore = engine.crashCount;
+    for (let i = 0; i < ticks; i++) {
+      engine.step();
+      if (pauseOnCrash && engine.crashCount > crashesBefore) {
+        // Dừng ngay tại tick có crash để người dùng xem trạng thái lúc đó
+        running = false;
+        debtSeconds = 0;
+        postSnapshot('Paused on first crash');
+        return;
+      }
+    }
     if (now - lastPostAt >= POST_INTERVAL_MS) postSnapshot();
   } catch (error) {
     running = false;
@@ -87,6 +104,17 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
         break;
       case 'setSpeed':
         speed = message.speed > 0 ? message.speed : 1;
+        break;
+      case 'setLoadProfile':
+        engine?.setLoadProfile(message.profile);
+        if (!running) postSnapshot();
+        break;
+      case 'setFailedZones':
+        engine?.setFailedZones(message.zones);
+        if (!running) postSnapshot();
+        break;
+      case 'setPauseOnCrash':
+        pauseOnCrash = message.enabled;
         break;
     }
   } catch (error) {

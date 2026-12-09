@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useDiagramStore } from '../stores/useDiagramStore';
 import { useLiveSimStore } from '../stores/useLiveSimStore';
-import { buildSimGraph } from '../simulation/graph';
 
 const SYNC_DELAY_MS = 150;
 
@@ -18,10 +17,7 @@ export function useLiveSimulationSync(): void {
       if (state.nodes === previous.nodes && state.edges === previous.edges) return;
       if (useLiveSimStore.getState().status === 'stopped') return;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        const { nodes, edges } = useDiagramStore.getState();
-        useLiveSimStore.getState().syncGraph(buildSimGraph(nodes, edges));
-      }, SYNC_DELAY_MS);
+      timer = setTimeout(() => useLiveSimStore.getState().resync(), SYNC_DELAY_MS);
     });
     return () => {
       if (timer) clearTimeout(timer);

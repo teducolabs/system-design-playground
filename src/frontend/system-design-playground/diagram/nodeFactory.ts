@@ -175,6 +175,7 @@ export function toNodeModel(node: SystemNode): NodeModel {
       kind: data.kind,
       componentId: data.componentId,
       params: data.params,
+      zone: data.zone,
     },
   };
 }

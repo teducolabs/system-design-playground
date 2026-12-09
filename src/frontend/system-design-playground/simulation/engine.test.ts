@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getBasicComponent, resolveParams, type ComponentKindId } from '../catalog';
 import { SimulationEngine, TICK_SECONDS } from './engine';
-import type { NodeFaults, SimGraph, SimSnapshot } from './types';
+import type { NodeFaults, SimGraph, SimSnapshot, ZoneId } from './types';
+import { loadMultiplier } from './loadProfiles';
 
 // ---------- Dựng sơ đồ cho test ----------
 
@@ -10,6 +11,7 @@ interface NodeDef {
   kind: ComponentKindId;
   params?: Record<string, number>;
   faults?: NodeFaults;
+  zone?: ZoneId;
 }
 
 function graph(nodes: NodeDef[], edges: Array<[string, string, number?]>): SimGraph {
@@ -20,6 +22,7 @@ function graph(nodes: NodeDef[], edges: Array<[string, string, number?]>): SimGr
       label: n.id,
       params: resolveParams(n.kind, getBasicComponent(n.kind), n.params),
       ...(n.faults ? { faults: n.faults } : {}),
+      ...(n.zone ? { zone: n.zone } : {}),
     })),
     edges: edges.map(([source, target, weight], i) => ({ id: `e${i}`, source, target, weight: weight ?? 1, latencyMs: 0 })),
   };
@@ -332,6 +335,126 @@ describe('SimulationEngine', () => {
     run(engine, 10);
     const points = engine.drainSeries();
     expect(points.map((p) => p.t)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(Object.keys(points[9].nodes)).toEqual(['api']);
+    expect(points[9].nodes.api.u).toBeGreaterThan(0.1);
+    expect(points[9].nodes.api.m).toBeGreaterThan(0);
     expect(engine.drainSeries()).toEqual([]);
+  });
+});
+
+describe('Bước 4: kịch bản tải, chèn lỗi, zone, sự kiện', () => {
+  it('kịch bản flash crowd nhân tải 5× trong khoảng 20–50 s', () => {
+    expect(loadMultiplier('flashCrowd', 10)).toBe(1);
+    expect(loadMultiplier('flashCrowd', 30)).toBe(5);
+    expect(loadMultiplier('flashCrowd', 60)).toBe(1);
+    expect(loadMultiplier('morningRamp', 0)).toBeCloseTo(0.2);
+    expect(loadMultiplier('morningRamp', 300)).toBeCloseTo(1.5);
+    expect(loadMultiplier('rampThenSpike', 70)).toBe(4);
+
+    const engine = new SimulationEngine(graph([users(50), { id: 'api', kind: 'server' }], [['users', 'api']]), {
+      seed: 20,
+      loadProfile: 'flashCrowd',
+    });
+    run(engine, 15);
+    const before = average(engine, 4, (s) => s.global.offered);
+    run(engine, 16);
+    const during = average(engine, 4, (s) => s.global.offered);
+    expect(before).toBeGreaterThan(40);
+    expect(before).toBeLessThan(60);
+    expect(during).toBeGreaterThan(200);
+    expect(engine.snapshot().loadMultiplier).toBe(5);
+  });
+
+  it('đổi kịch bản giữa chừng thì kịch bản bắt đầu từ thời điểm đó', () => {
+    const engine = new SimulationEngine(graph([users(50), { id: 'api', kind: 'server' }], [['users', 'api']]), { seed: 21 });
+    run(engine, 100);
+    engine.setLoadProfile('flashCrowd');
+    run(engine, 10);
+    expect(engine.snapshot().loadMultiplier).toBe(1);
+    run(engine, 15);
+    expect(engine.snapshot().loadMultiplier).toBe(5);
+    expect(engine.drainEvents().some((e) => e.kind === 'scenario')).toBe(true);
+  });
+
+  it('zone outage làm node trong zone ngừng, load balancer chuyển tải sang zone còn lại', () => {
+    const engine = new SimulationEngine(
+      graph(
+        [users(150), { id: 'lb', kind: 'loadBalancer' }, { id: 'a', kind: 'server', zone: 'a' }, { id: 'b', kind: 'server', zone: 'b' }],
+        [['users', 'lb'], ['lb', 'a'], ['lb', 'b']]
+      ),
+      { seed: 22 }
+    );
+    run(engine, 10);
+    engine.setFailedZones(['a']);
+    const snap = run(engine, 15);
+    expect(snap.nodes.a.status).toBe('down');
+    expect(snap.nodes.a.alert).toBe('Zone A outage');
+    expect(snap.nodes.b.inRps).toBeGreaterThan(130);
+    expect(snap.failedZones).toEqual(['a']);
+    const events = engine.drainEvents();
+    expect(events.some((e) => e.kind === 'zone' && e.severity === 'critical')).toBe(true);
+    expect(events.some((e) => e.kind === 'fault' && e.nodeId === 'a')).toBe(true);
+
+    engine.setFailedZones([]);
+    const after = run(engine, 10);
+    expect(after.nodes.a.status).not.toBe('down');
+    expect(engine.drainEvents().some((e) => e.kind === 'recovered' && e.nodeId === 'a')).toBe(true);
+  });
+
+  it('chèn độ trễ +200 ms làm tăng độ trễ, chèn 10% lỗi làm tăng tỉ lệ lỗi', () => {
+    const nodes: NodeDef[] = [users(50), { id: 'api', kind: 'server' }];
+    const engine = new SimulationEngine(graph(nodes, [['users', 'api']]), { seed: 23 });
+    run(engine, 10);
+    const baseline = engine.snapshot().global.p50LatencyMs!;
+
+    nodes[1] = { id: 'api', kind: 'server', faults: { addedLatencyMs: 200, failRate: 0.1 } };
+    engine.updateGraph(graph(nodes, [['users', 'api']]));
+    run(engine, 10);
+    const errorRate = average(engine, 10, (s) => s.global.errorRate);
+    const snap = engine.snapshot();
+    expect(snap.global.p50LatencyMs! - baseline).toBeGreaterThan(180);
+    expect(errorRate).toBeGreaterThan(0.08);
+    expect(errorRate).toBeLessThan(0.12);
+  });
+
+  it('ghi sự kiện crash và restart, đếm số lần crash', () => {
+    const engine = new SimulationEngine(
+      graph(
+        [users(400), { id: 'api', kind: 'server', params: { ramGb: 1, baseMemoryMb: 512, memoryMbPerRequest: 4, maxQueued: 5000, autoRestartSec: 5 } }],
+        [['users', 'api']]
+      ),
+      { seed: 24 }
+    );
+    run(engine, 40);
+    const events = engine.drainEvents();
+    expect(engine.crashCount).toBeGreaterThan(0);
+    expect(events.find((e) => e.kind === 'crash')?.message).toContain('ran out of memory');
+    expect(events.some((e) => e.kind === 'restart')).toBe(true);
+    expect(events.map((e) => e.id)).toEqual([...events.map((e) => e.id)].sort((a, b) => a - b));
+  });
+
+  it('báo quá tải một lần khi bắt đầu từ chối, báo hồi phục khi hết', () => {
+    const nodes: NodeDef[] = [users(300), { id: 'gw', kind: 'apiGateway', params: { rateLimitPerSecond: 200 } }];
+    const engine = new SimulationEngine(graph(nodes, [['users', 'gw']]), { seed: 25 });
+    run(engine, 20);
+    let events = engine.drainEvents().filter((e) => e.nodeId === 'gw');
+    expect(events.filter((e) => e.kind === 'overload')).toHaveLength(1);
+
+    nodes[1] = { id: 'gw', kind: 'apiGateway', params: { rateLimitPerSecond: 1000 } };
+    engine.updateGraph(graph(nodes, [['users', 'gw']]));
+    run(engine, 30);
+    events = engine.drainEvents().filter((e) => e.nodeId === 'gw');
+    expect(events.map((e) => e.kind)).toEqual(['recovered']);
+  });
+
+  it('server group: ghi sự kiện scale out và instance sẵn sàng', () => {
+    const engine = new SimulationEngine(
+      graph([users(300), { id: 'asg', kind: 'serverGroup', params: { instances: 2, minInstances: 2, maxInstances: 6, instanceStartSec: 10 } }], [['users', 'asg']]),
+      { seed: 26 }
+    );
+    run(engine, 30);
+    const kinds = engine.drainEvents().map((e) => e.kind);
+    expect(kinds).toContain('scaleOut');
+    expect(kinds).toContain('instancesReady');
   });
 });

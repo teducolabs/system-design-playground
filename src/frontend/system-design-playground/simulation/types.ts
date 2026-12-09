@@ -4,6 +4,12 @@
 // ============================================
 
 import type { ComponentKindId, ParamValues } from '../catalog/types';
+import type { LoadProfileId } from './loadProfiles';
+
+export type { LoadProfileId } from './loadProfiles';
+
+export const ZONES = ['a', 'b', 'c'] as const;
+export type ZoneId = (typeof ZONES)[number];
 
 /** Lỗi do người dùng chủ động chèn vào node (UI ở bước 4) */
 export interface NodeFaults {
@@ -22,6 +28,8 @@ export interface SimNodeInput {
   /** Đủ mọi tham số theo schema của kind (đã qua resolveParams) */
   params: ParamValues;
   faults?: NodeFaults;
+  /** Availability zone; zone outage làm mọi node trong zone ngừng hoạt động */
+  zone?: ZoneId;
 }
 
 export interface SimEdgeInput {
@@ -42,6 +50,21 @@ export interface SimGraph {
 export interface SimOptions {
   /** Cùng seed + cùng sơ đồ => cùng kết quả */
   seed: number;
+  loadProfile?: LoadProfileId;
+  failedZones?: ZoneId[];
+}
+
+export type SimEventKind = 'crash' | 'restart' | 'fault' | 'recovered' | 'overload' | 'scaleOut' | 'scaleIn' | 'instancesReady' | 'zone' | 'scenario';
+
+export interface SimEvent {
+  /** Tăng dần trong một lần chạy */
+  id: number;
+  /** Thời điểm mô phỏng (giây) */
+  t: number;
+  kind: SimEventKind;
+  severity: 'info' | 'warning' | 'critical';
+  message: string;
+  nodeId?: string;
 }
 
 export type NodeLiveStatus = 'idle' | 'healthy' | 'warning' | 'critical' | 'down';
@@ -92,9 +115,19 @@ export interface GlobalLiveStats {
   inFlight: number;
 }
 
+/** Giá trị theo thời gian của một node, gọn để gửi nhiều điểm mỗi giây */
+export interface NodeSeriesValue {
+  /** Mức dùng tài nguyên chính, 0..1 */
+  u: number;
+  /** Bộ nhớ đã dùng / giới hạn, 0..1 (chỉ node có mô hình bộ nhớ) */
+  m?: number;
+}
+
 export interface SeriesPoint extends GlobalLiveStats {
   /** Thời điểm mô phỏng (giây) */
   t: number;
+  /** Theo id node; không gồm traffic source */
+  nodes: Record<string, NodeSeriesValue>;
 }
 
 export interface SimSnapshot {
@@ -105,6 +138,10 @@ export interface SimSnapshot {
   edges: Record<string, EdgeLiveStats>;
   /** Số traffic source trong sơ đồ; 0 nghĩa là không có gì để chạy */
   sourceCount: number;
+  loadProfile: LoadProfileId;
+  /** Hệ số tải hiện tại của kịch bản */
+  loadMultiplier: number;
+  failedZones: ZoneId[];
 }
 
 // ---------- Giao thức với worker ----------
@@ -114,8 +151,11 @@ export type WorkerRequest =
   | { type: 'updateGraph'; graph: SimGraph }
   | { type: 'play' }
   | { type: 'pause' }
-  | { type: 'setSpeed'; speed: number };
+  | { type: 'setSpeed'; speed: number }
+  | { type: 'setLoadProfile'; profile: LoadProfileId }
+  | { type: 'setFailedZones'; zones: ZoneId[] }
+  | { type: 'setPauseOnCrash'; enabled: boolean };
 
 export type WorkerResponse =
-  | { type: 'snapshot'; snapshot: SimSnapshot; series: SeriesPoint[] }
+  | { type: 'snapshot'; snapshot: SimSnapshot; series: SeriesPoint[]; events: SimEvent[]; pausedReason?: string }
   | { type: 'error'; message: string };

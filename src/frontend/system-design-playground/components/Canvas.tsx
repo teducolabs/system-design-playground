@@ -227,7 +227,7 @@ const CanvasInner: React.FC<CanvasProps> = ({
             style={{ backgroundColor: '#0b0c10' }}
           />
           <Controls 
-            className="!bottom-4 !left-4 !top-auto bg-surface border border-border rounded-lg shadow-lg overflow-hidden"
+            className="!top-4 !left-4 !bottom-auto bg-surface border border-border rounded-lg shadow-lg overflow-hidden"
             showInteractive={false}
           />
           {!liveActive && <MiniMap 

@@ -15,6 +15,7 @@ import { getKind, isComponentKind, findComponent } from '../catalog';
 import { getIcon } from '../catalog/iconRegistry';
 import { toNodeModel } from '../diagram/nodeFactory';
 import { ResourceParams } from './ResourceParams';
+import { FaultInjectionPanel } from './FaultInjectionPanel';
 
 interface PropertiesPanelProps {
   currentMetrics?: SystemMetrics | null;
@@ -266,6 +267,14 @@ const PropertiesPanelComponent: React.FC<PropertiesPanelProps> = ({
         </div>
 
         <hr className="border-border" />
+
+        {/* Chèn lỗi và zone - traffic source không có */}
+        {kind && kind !== 'trafficSource' && (
+          <>
+            <FaultInjectionPanel nodeId={selectedNode.id} zone={selectedNode.data.zone} />
+            <hr className="border-border" />
+          </>
+        )}
 
         {/* Resource params - dùng cho engine mô phỏng theo thời gian */}
         {kind && (

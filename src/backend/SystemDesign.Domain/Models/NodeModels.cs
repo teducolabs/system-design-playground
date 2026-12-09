@@ -47,6 +47,7 @@ public record SimulationProps(
 /// <param name="Kind">Kiểu hành vi dùng cho mô phỏng. Null với sơ đồ tạo trước khi có catalog.</param>
 /// <param name="ComponentId">Id mục trong catalog (ví dụ "aws-rds", "redis")</param>
 /// <param name="Params">Tham số tài nguyên theo schema của Kind (ví dụ vcpu, cpuMsPerRequest, ramGb)</param>
+/// <param name="Zone">Availability zone ("a", "b", "c") - dùng cho kịch bản zone outage</param>
 public record NodeMetadata(
     string Label,
     string Category,
@@ -60,7 +61,8 @@ public record NodeMetadata(
     string? Status = null,
     ComponentKind? Kind = null,
     string? ComponentId = null,
-    Dictionary<string, double>? Params = null
+    Dictionary<string, double>? Params = null,
+    string? Zone = null
 );
 
 /// <summary>
