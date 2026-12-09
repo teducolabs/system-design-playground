@@ -53,13 +53,13 @@ export const StatsBar: React.FC = () => {
         </FloatingPanel>
       )}
       <FloatingPanel className="pointer-events-auto flex items-center py-1.5 pl-1.5 pr-1.5 max-w-full overflow-x-auto">
-        <Stat label="Sim time" value={snapshot ? formatSimTime(snapshot.time) : '—'} />
-        <Stat label="Throughput" value={g ? `${formatRate(g.throughput)}/s` : '—'} />
-        <Stat label="p50" value={formatMs(g?.p50LatencyMs)} />
+        <Stat label="Elapsed" value={snapshot ? formatSimTime(snapshot.time) : '—'} />
+        <Stat label="Req/s" value={g ? formatRate(g.throughput) : '—'} />
+        <Stat label="Median" value={formatMs(g?.p50LatencyMs)} />
         <Stat label="p95" value={formatMs(g?.p95LatencyMs)} />
         <Stat label="p99" value={formatMs(g?.p99LatencyMs)} tone={p99Tone} />
-        <Stat label="Errors" value={g ? formatPercent(g.errorRate) : '—'} tone={errorTone} />
-        <Stat label="In flight" value={g ? formatCount(g.inFlight) : '—'} />
+        <Stat label="Failed" value={g ? formatPercent(g.errorRate) : '—'} tone={errorTone} />
+        <Stat label="Active" value={g ? formatCount(g.inFlight) : '—'} />
         <button
           type="button"
           onClick={() => setChartsOpen((open) => !open)}
@@ -69,7 +69,7 @@ export const StatsBar: React.FC = () => {
           }`}
         >
           {chartsOpen ? <ChevronDown className="w-4 h-4" /> : <ChartLine className="w-4 h-4" />}
-          Charts
+          Trends
         </button>
       </FloatingPanel>
     </div>

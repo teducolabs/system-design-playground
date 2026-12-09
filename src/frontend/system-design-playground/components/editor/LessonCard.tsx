@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, Circle, GraduationCap, X } from 'lucide-react';
-import { useLiveSimStore } from '../../stores/useLiveSimStore';
+import { MAX_SPEED, useLiveSimStore } from '../../stores/useLiveSimStore';
 import { formatSimTime } from '../../simulation/format';
 import { LOAD_PROFILES } from '../../simulation/loadProfiles';
 import { FloatingPanel, SectionTitle } from './ui';
@@ -42,8 +42,8 @@ export const LessonCard: React.FC = () => {
       {!collapsed && (
         <div className="px-4 py-3 space-y-4 text-[12px] overflow-y-auto">
           <p className="text-muted">
-            Press Run{profile && profile.id !== 'baseline' ? ` (scenario: ${profile.label})` : ''}. At 60× the lesson takes about{' '}
-            {Math.ceil(template.durationSec / 60)} s.
+            Press Run{profile && profile.id !== 'baseline' ? ` (scenario: ${profile.label})` : ''}. At {MAX_SPEED}× the lesson takes about{' '}
+            {Math.ceil(template.durationSec / MAX_SPEED)} s.
           </p>
 
           <section>

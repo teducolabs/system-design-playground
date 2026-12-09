@@ -23,7 +23,8 @@ import { buildTemplateDiagram } from '../templates/buildTemplate';
 
 export type LiveSimStatus = 'stopped' | 'running' | 'paused';
 
-export const SPEED_OPTIONS = [0.1, 1, 10, 60] as const;
+export const SPEED_OPTIONS = [0.5, 1, 5, 20] as const;
+export const MAX_SPEED = SPEED_OPTIONS[SPEED_OPTIONS.length - 1];
 
 /** Giữ tối đa 10 phút chuỗi thời gian cho biểu đồ (một điểm mỗi giây mô phỏng) */
 const MAX_SERIES = 600;

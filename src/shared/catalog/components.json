@@ -3,11 +3,11 @@
   "groups": [
     {
       "id": "basics",
-      "label": "Basics"
+      "label": "Generic"
     },
     {
       "id": "clients",
-      "label": "Clients"
+      "label": "Client apps"
     },
     {
       "id": "openSource",
@@ -27,7 +27,7 @@
     },
     {
       "id": "more",
-      "label": "More"
+      "label": "Other clouds"
     }
   ],
   "sections": [

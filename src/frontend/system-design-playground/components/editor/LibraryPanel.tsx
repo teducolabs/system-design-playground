@@ -10,10 +10,13 @@ import { FloatingPanel, KindIcon, Kbd } from './ui';
 const ALL = 'all';
 const TEMPLATES_TAB = 'templates';
 const groupLabel = new Map(GROUPS.map((g) => [g.id, g.label]));
+const sectionLabel = new Map(SECTIONS.map((s) => [s.id, s.label]));
 
 function matchesComponent(component: CatalogComponent, term: string): boolean {
   if (!term) return true;
-  return [component.label, getKind(component.kind).label, groupLabel.get(component.group) ?? ''].some((t) => t.toLowerCase().includes(term));
+  return [component.label, getKind(component.kind).label, groupLabel.get(component.group) ?? '', sectionLabel.get(component.section) ?? ''].some((t) =>
+    t.toLowerCase().includes(term),
+  );
 }
 
 function matchesTemplate(template: ArchitectureTemplate, term: string): boolean {
@@ -86,11 +89,11 @@ const TemplateCard: React.FC<{ template: ArchitectureTemplate }> = ({ template }
   );
 };
 
-/** Thư viện thành phần nổi bên trái: tìm kiếm, lọc theo nhóm, kéo thả (hoặc bấm) để thêm; tab Templates */
+/** Thư viện thành phần nổi bên trái: tìm kiếm, lọc theo vai trò (section), danh sách xếp theo nhà cung cấp; tab Blueprints */
 export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ collapsed, onToggle }) => {
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<string>(ALL);
-  const [closedSections, setClosedSections] = useState<Record<string, boolean>>({});
+  const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
   const searchRef = useRef<HTMLInputElement>(null);
   const addComponent = useDiagramStore((s) => s.addComponent);
   const { screenToFlowPosition } = useReactFlow();
@@ -111,18 +114,19 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
-    for (const c of COMPONENTS) if (matchesComponent(c, term)) map.set(c.group, (map.get(c.group) ?? 0) + 1);
+    for (const c of COMPONENTS) if (matchesComponent(c, term)) map.set(c.section, (map.get(c.section) ?? 0) + 1);
     return map;
   }, [term]);
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   const templateCount = TEMPLATES.filter((t) => matchesTemplate(t, term)).length;
 
-  const sections = useMemo(() => {
-    const visible = COMPONENTS.filter((c) => (tab === ALL || c.group === tab) && matchesComponent(c, term));
-    return SECTIONS.map((section) => ({
-      ...section,
-      items: visible.filter((c) => c.section === section.id).sort((a, b) => a.label.localeCompare(b.label)),
-    })).filter((section) => section.items.length > 0);
+  // Lọc theo vai trò, rồi xếp danh sách theo nhà cung cấp (Generic, Open source, AWS...)
+  const groups = useMemo(() => {
+    const visible = COMPONENTS.filter((c) => (tab === ALL || c.section === tab) && matchesComponent(c, term));
+    return GROUPS.map((group) => ({
+      ...group,
+      items: visible.filter((c) => c.group === group.id).sort((a, b) => a.label.localeCompare(b.label)),
+    })).filter((group) => group.items.length > 0);
   }, [tab, term]);
 
   const addAtCenter = (component: CatalogComponent) => {
@@ -133,9 +137,9 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
   if (collapsed) {
     return (
       <FloatingPanel className="absolute top-4 left-4 z-20 p-1">
-        <button type="button" onClick={onToggle} className="flex items-center gap-2 px-2.5 py-1.5 text-[13px] font-semibold text-ink" title="Open library">
+        <button type="button" onClick={onToggle} className="flex items-center gap-2 px-2.5 py-1.5 text-[13px] font-semibold text-ink" title="Open component list">
           <LayoutGrid className="w-4 h-4 text-muted" />
-          Library
+          Components
           <ChevronRight className="w-4 h-4 text-muted" />
         </button>
       </FloatingPanel>
@@ -147,9 +151,9 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
       <div className="px-4 pt-3.5 pb-3 space-y-3 border-b border-border">
         <div className="flex items-center gap-2">
           <LayoutGrid className="w-4 h-4 text-muted" />
-          <span className="text-[14px] font-semibold text-ink">Library</span>
+          <span className="text-[14px] font-semibold text-ink">Components</span>
           <span className="text-[11px] px-1.5 rounded-md bg-gray-100 text-muted">{COMPONENTS.length}</span>
-          <button type="button" onClick={onToggle} className="ml-auto text-muted hover:text-ink" title="Collapse library">
+          <button type="button" onClick={onToggle} className="ml-auto text-muted hover:text-ink" title="Collapse component list">
             <ChevronLeft className="w-4 h-4" />
           </button>
         </div>
@@ -160,17 +164,17 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && (e.target as HTMLInputElement).blur()}
-            placeholder="Search EKS, Postgres, Redis…"
+            placeholder="Find a component, e.g. Kafka or S3"
             className="w-full h-9 pl-8 pr-8 rounded-lg border border-border bg-white text-[13px] text-ink placeholder-gray-400 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
           />
           <span className="absolute right-2 top-1/2 -translate-y-1/2"><Kbd>/</Kbd></span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Chip active={tab === ALL} onClick={() => setTab(ALL)} label="All" count={total} />
-          {GROUPS.map((group) => (
-            <Chip key={group.id} active={tab === group.id} onClick={() => setTab(group.id)} label={group.label} count={counts.get(group.id) ?? 0} />
+          {SECTIONS.map((section) => (
+            <Chip key={section.id} active={tab === section.id} onClick={() => setTab(section.id)} label={section.label} count={counts.get(section.id) ?? 0} />
           ))}
-          <Chip active={tab === TEMPLATES_TAB} onClick={() => setTab(TEMPLATES_TAB)} label="Templates" count={templateCount} />
+          <Chip active={tab === TEMPLATES_TAB} onClick={() => setTab(TEMPLATES_TAB)} label="Blueprints" count={templateCount} />
         </div>
       </div>
 
@@ -182,26 +186,26 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
               <TemplateCard key={template.id} template={template} />
             ))}
           </div>
-        ) : sections.length === 0 ? (
+        ) : groups.length === 0 ? (
           <p className="px-4 py-8 text-center text-[12px] text-muted">No components match “{search}”.</p>
         ) : (
-          sections.map((section) => {
-            const closed = closedSections[section.id];
+          groups.map((group) => {
+            const closed = closedGroups[group.id];
             return (
-              <div key={section.id} className="mb-1">
+              <div key={group.id} className="mb-1">
                 <button
                   type="button"
-                  onClick={() => setClosedSections((s) => ({ ...s, [section.id]: !closed }))}
+                  onClick={() => setClosedGroups((s) => ({ ...s, [group.id]: !closed }))}
                   className="w-full flex items-center justify-between px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted hover:text-ink"
                 >
                   <span className="flex items-center gap-1">
                     {closed ? <ChevronRight className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                    {section.label}
+                    {group.label}
                   </span>
-                  <span>{section.items.length}</span>
+                  <span>{group.items.length}</span>
                 </button>
                 {!closed &&
-                  section.items.map((component) => (
+                  group.items.map((component) => (
                     <div
                       key={component.id}
                       draggable
@@ -217,7 +221,7 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
                       <div className="min-w-0">
                         <div className="text-[13px] font-medium text-ink truncate">{component.label}</div>
                         <div className="text-[11px] text-muted truncate">
-                          {groupLabel.get(component.group)} · {getKind(component.kind).label}
+                          {getKind(component.kind).label}
                         </div>
                       </div>
                     </div>
@@ -231,10 +235,10 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
       <div className="px-4 py-2.5 border-t border-border text-[11px] text-muted space-y-0.5">
         <div className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-          {COMPONENTS.length} components · all simulated
+          Every block runs a live load model
         </div>
         <div>
-          Select a connection and press <Kbd>Delete</Kbd> to remove it.
+          Tip: click a wire, then <Kbd>Delete</Kbd> to cut it.
         </div>
       </div>
     </FloatingPanel>

@@ -117,7 +117,7 @@ export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
             <div className="text-[12px] text-muted truncate">
               {component.label} · {groupLabel.get(component.group)}
             </div>
-            <div className="text-[11px] text-gray-400">Behaves like: {definition.label}</div>
+            <div className="text-[11px] text-gray-400">Simulated as {definition.label.toLowerCase()}</div>
           </div>
           <button
             type="button"
@@ -203,7 +203,7 @@ export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
           className="text-[12px] font-medium text-muted hover:text-ink"
           onClick={() => updateNode(node.id, { params: resolveParams(kind, component) })}
         >
-          Reset to defaults
+          Restore preset values
         </button>
       </div>
     </FloatingPanel>
