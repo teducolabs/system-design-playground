@@ -7,7 +7,7 @@ import type { NodeLiveStats, NodeLiveStatus } from '../../simulation/types';
 import { formatCount, formatRate } from '../../simulation/format';
 import { KindIcon, handleColor } from './ui';
 
-/** Viền thẻ theo trạng thái (dải màu bên trái thể hiện loại, viền thể hiện sức khoẻ) */
+/** Card border by status (left color strip shows the type, border shows health) */
 const STATUS_BORDER: Record<NodeLiveStatus, string> = {
   idle: 'border-gray-200',
   healthy: 'border-gray-200',
@@ -16,7 +16,7 @@ const STATUS_BORDER: Record<NodeLiveStatus, string> = {
   down: 'border-red-500 border-dashed',
 };
 
-/** Màu theo mức tải: xanh lá < 75% ≤ vàng < 90% ≤ đỏ */
+/** Color by load: green < 75% ≤ yellow < 90% ≤ red */
 function loadColor(ratio: number): string {
   return ratio >= 0.9 ? '#dc2626' : ratio >= 0.75 ? '#d97706' : '#059669';
 }
@@ -24,7 +24,7 @@ function loadColor(ratio: number): string {
 const RING_SIZE = 46;
 const RING_STROKE = 3;
 
-/** Icon có vòng tải bao quanh; khi chưa chạy mô phỏng thì chỉ là icon */
+/** Icon with a load ring around it; just the icon when the simulation is not running */
 const LoadRing: React.FC<{ ratio: number | null; children: React.ReactNode }> = ({ ratio, children }) => {
   const r = (RING_SIZE - RING_STROKE) / 2;
   const circumference = 2 * Math.PI * r;
@@ -53,14 +53,14 @@ const LoadRing: React.FC<{ ratio: number | null; children: React.ReactNode }> = 
   );
 };
 
-/** Một mục trong dòng số liệu cuối thẻ */
+/** One item in the metrics row at the bottom of the card */
 const Fact: React.FC<{ children: React.ReactNode; tone?: 'muted' | 'bad'; title?: string }> = ({ children, tone = 'muted', title }) => (
   <span className={`whitespace-nowrap ${tone === 'bad' ? 'text-red-600' : 'text-gray-600'}`} title={title}>
     {children}
   </span>
 );
 
-/** Mục thứ hai của dòng số liệu: tồn đọng, số instance hoặc hàng đợi */
+/** Second item of the metrics row: backlog, instance count, or queue */
 function capacityFact(stats: NodeLiveStats): { text: string; title: string } {
   if (stats.backlog !== undefined) return { text: `${formatCount(stats.backlog)} waiting`, title: 'Messages waiting in the backlog' };
   if (stats.instances !== undefined) {
@@ -70,7 +70,7 @@ function capacityFact(stats: NodeLiveStats): { text: string; title: string } {
   return { text: `q ${formatCount(stats.queue)}`, title: 'Requests queued' };
 }
 
-/** Tên node: bấm đúp để đổi */
+/** Node name: double-click to rename */
 const Title: React.FC<{ nodeId: string; label: string }> = ({ nodeId, label }) => {
   const updateNode = useDiagramStore((s) => s.updateNode);
   const [editing, setEditing] = useState(false);
@@ -109,7 +109,7 @@ const Title: React.FC<{ nodeId: string; label: string }> = ({ nodeId, label }) =
   );
 };
 
-/** Thẻ node trên canvas: dải màu theo loại, vòng tải quanh icon, một dòng số liệu khi mô phỏng */
+/** Node card on the canvas: color strip by type, load ring around the icon, a metrics row during simulation */
 export const ComponentNode = memo(({ id, data, selected }: NodeProps<NodeData>) => {
   const live = useNodeLiveStats(id);
   const component = componentOf(data);

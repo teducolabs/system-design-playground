@@ -8,7 +8,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-gray-100 text-ink' : 'text-muted hover:text-ink hover:bg-gray-50'
   }`;
 
-/** Thanh trên cho các trang ngoài editor (projects, compare, settings) */
+/** Top bar for non-editor pages (projects, compare, settings) */
 export const AppHeader: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();

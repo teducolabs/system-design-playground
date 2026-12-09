@@ -5,7 +5,7 @@ import { formatSimTime } from '../../simulation/format';
 import { LOAD_PROFILES } from '../../simulation/loadProfiles';
 import { SectionTitle } from './ui';
 
-/** Thẻ bài học của template đang mở: cần quan sát gì, mốc sự cố theo thời gian, gợi ý thử tiếp */
+/** Lesson card for the open template: what to watch, incident timeline, suggestions for what to try next */
 export const LessonCard: React.FC = () => {
   const template = useLiveSimStore((s) => s.activeTemplate);
   const dismiss = useLiveSimStore((s) => s.dismissTemplate);

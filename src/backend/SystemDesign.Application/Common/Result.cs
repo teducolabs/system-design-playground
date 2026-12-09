@@ -1,7 +1,7 @@
 namespace SystemDesign.Application.Common;
 
 /// <summary>
-/// Result pattern để xử lý kết quả thay vì throw exceptions
+/// Result pattern for handling outcomes instead of throwing exceptions
 /// </summary>
 public sealed class Result<T>
 {

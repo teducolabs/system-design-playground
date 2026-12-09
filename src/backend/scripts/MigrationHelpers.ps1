@@ -1,6 +1,6 @@
 # Database Migration Helper Scripts
 
-# Tạo migration mới
+# Create a new migration
 function New-Migration {
     param(
         [Parameter(Mandatory=$true)]

@@ -17,10 +17,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     {
         base.OnModelCreating(modelBuilder);
 
-        // Áp dụng tất cả configurations từ assembly hiện tại
+        // Apply all configurations from the current assembly
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
         
-        // Rename Identity tables để có prefix "AspNet"
+        // Rename Identity tables to use the "AspNet" prefix
         modelBuilder.Entity<ApplicationUser>(entity =>
         {
             entity.ToTable("AspNetUsers");
@@ -31,7 +31,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     {
         base.OnConfiguring(optionsBuilder);
 
-        // Cấu hình thêm nếu cần (logging, lazy loading, etc.)
+        // Additional configuration if needed (logging, lazy loading, etc.)
         optionsBuilder.EnableSensitiveDataLogging(false);
         optionsBuilder.EnableDetailedErrors(false);
     }

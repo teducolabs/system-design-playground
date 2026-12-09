@@ -4,20 +4,20 @@ using System.Security.Claims;
 namespace SystemDesign.Api.Extensions;
 
 /// <summary>
-/// Extension methods cho ClaimsPrincipal
+/// Extension methods for ClaimsPrincipal
 /// </summary>
 public static class ClaimsPrincipalExtensions
 {
     /// <summary>
-    /// Lấy User ID từ JWT claims
-    /// Thử lấy từ "sub" claim (JwtRegisteredClaimNames.Sub) hoặc NameIdentifier
+    /// Get the user ID from JWT claims
+    /// Tries the "sub" claim (JwtRegisteredClaimNames.Sub) or NameIdentifier
     /// </summary>
     public static string? GetUserId(this ClaimsPrincipal user)
     {
-        // Thử lấy từ "sub" claim (standard JWT claim)
+        // Try the "sub" claim (standard JWT claim)
         var userId = user.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
         
-        // Fallback: Thử lấy từ NameIdentifier nếu không có "sub"
+        // Fallback: try NameIdentifier if there is no "sub"
         if (string.IsNullOrEmpty(userId))
         {
             userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -27,7 +27,7 @@ public static class ClaimsPrincipalExtensions
     }
 
     /// <summary>
-    /// Lấy Email từ JWT claims
+    /// Get the email from JWT claims
     /// </summary>
     public static string? GetUserEmail(this ClaimsPrincipal user)
     {
@@ -36,7 +36,7 @@ public static class ClaimsPrincipalExtensions
     }
 
     /// <summary>
-    /// Lấy danh sách Roles từ JWT claims
+    /// Get the list of roles from JWT claims
     /// </summary>
     public static IEnumerable<string> GetUserRoles(this ClaimsPrincipal user)
     {
@@ -44,7 +44,7 @@ public static class ClaimsPrincipalExtensions
     }
 
     /// <summary>
-    /// Kiểm tra user có role cụ thể hay không
+    /// Check whether the user has a specific role
     /// </summary>
     public static bool HasRole(this ClaimsPrincipal user, string role)
     {

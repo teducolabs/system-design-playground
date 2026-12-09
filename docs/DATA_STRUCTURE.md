@@ -1,19 +1,19 @@
-# Cấu trúc dữ liệu: Diagram → Scenario → nội dung sơ đồ (schema v2)
+# Data Structure: Diagram → Scenario → diagram content (schema v2)
 
-## 1. Bảng trong PostgreSQL
+## 1. PostgreSQL tables
 
-| Bảng | Cột chính | Ghi chú |
+| Table | Main columns | Notes |
 |---|---|---|
-| `Diagrams` | `Id`, `Name`, `Description`, `JsonData` (**jsonb**), `Version`, `OwnerId`, `CreatedBy`, `CreatedAt`, `UpdatedAt`, `IsDeleted` | Sơ đồ đang làm việc. `Version` tăng mỗi lần Save. |
-| `Scenarios` | `Id`, `DiagramId` (FK), `ParentScenarioId`, `Name`, `VersionTag`, `ChangeLog`, `ContentJson` (**jsonb**), `IsSnapshot`, `CreatedAt` | Phiên bản chụp nhanh ("Save version"). Dùng để khôi phục và so sánh. |
+| `Diagrams` | `Id`, `Name`, `Description`, `JsonData` (**jsonb**), `Version`, `OwnerId`, `CreatedBy`, `CreatedAt`, `UpdatedAt`, `IsDeleted` | The working diagram. `Version` increments on every Save. |
+| `Scenarios` | `Id`, `DiagramId` (FK), `ParentScenarioId`, `Name`, `VersionTag`, `ChangeLog`, `ContentJson` (**jsonb**), `IsSnapshot`, `CreatedAt` | Snapshot versions ("Save version"). Used for restoring and comparing. |
 
-Bảng `Runs` đã bỏ: mô phỏng chạy ở trình duyệt nên không còn lưu kết quả chạy trên server.
+The `Runs` table was removed: the simulation runs in the browser, so run results are no longer stored on the server.
 
-`JsonData` và `ContentJson` chứa **cùng một định dạng** – nội dung sơ đồ schema v2 dưới đây.
-Server kiểm tra trước khi lưu (`DiagramContentValidator`): đúng `schemaVersion`, `kind` hợp lệ,
-id node không trùng, cạnh trỏ tới node có thật, tối đa 500 node.
+`JsonData` and `ContentJson` hold **the same format** – the schema v2 diagram content below.
+The server validates before saving (`DiagramContentValidator`): correct `schemaVersion`, valid `kind`,
+unique node ids, edges pointing to existing nodes, at most 500 nodes.
 
-## 2. Nội dung sơ đồ (schema v2)
+## 2. Diagram content (schema v2)
 
 ```json
 {
@@ -35,43 +35,43 @@ id node không trùng, cạnh trỏ tới node có thật, tối đa 500 node.
 }
 ```
 
-| Trường | Ý nghĩa |
+| Field | Meaning |
 |---|---|
-| `kind` | Kiểu hành vi (21 giá trị, xem `src/shared/catalog/component-kinds.json`). **Engine mô phỏng chỉ dựa vào kind.** |
-| `componentId` | Mục trong catalog (224 mục: AWS, GCP, Azure, open source…). Chỉ là nhãn + bộ giá trị mặc định. |
-| `params` | Tham số số học theo schema của kind (`vcpu`, `queryMs`, `hitRatio`…). Không có trường tự do. |
-| `zone` | `a` / `b` / `c` – dùng cho kịch bản zone outage. Không bắt buộc. |
-| `edges[].weight` | Tỉ trọng chia tải khi một node nối tới nhiều node (mặc định 1). |
-| `edges[].latencyMs` | Độ trễ mạng thêm trên kết nối (mặc định 0). |
+| `kind` | Behavior type (21 values, see `src/shared/catalog/component-kinds.json`). **The simulation engine relies only on kind.** |
+| `componentId` | Catalog entry (224 entries: AWS, GCP, Azure, open source…). Only a label + a set of default values. |
+| `params` | Numeric parameters per the kind's schema (`vcpu`, `queryMs`, `hitRatio`…). No free-form fields. |
+| `zone` | `a` / `b` / `c` – used for zone outage scenarios. Optional. |
+| `edges[].weight` | Load-split weight when a node connects to multiple nodes (default 1). |
+| `edges[].latencyMs` | Extra network latency on the connection (default 0). |
 
-Không lưu trong sơ đồ: lỗi chèn vào node (Kill / +latency / Fail %), zone đang sập, kịch bản tải, tốc độ –
-đó là thí nghiệm của một lần chạy, không phải thiết kế.
+Not stored in the diagram: faults injected into nodes (Kill / +latency / Fail %), zones currently down, load scenario, speed –
+those are experiments for a single run, not part of the design.
 
-## 3. Ánh xạ giữa các lớp
+## 3. Mapping between layers
 
-| Lớp | Kiểu |
+| Layer | Type |
 |---|---|
 | C# (`SystemDesign.Domain/Models/DiagramModels.cs`) | `DiagramContent(SchemaVersion, Nodes, Edges)`, `DiagramNode(Id, Kind, ComponentId, Label, Params, Zone?, Position?)`, `DiagramEdge(Id, Source, Target, Weight?, LatencyMs?)`, `Position(X, Y)` |
-| TypeScript (`diagram/model.ts`) | `Diagram`, `DiagramNode`, `DiagramEdge` – trùng tên trường |
-| React Flow (trong editor) | `FlowNode = Node<NodeData>` với `type: 'component'`, `FlowEdge = Edge<EdgeData>` với `type: 'flow'` |
+| TypeScript (`diagram/model.ts`) | `Diagram`, `DiagramNode`, `DiagramEdge` – same field names |
+| React Flow (in the editor) | `FlowNode = Node<NodeData>` with `type: 'component'`, `FlowEdge = Edge<EdgeData>` with `type: 'flow'` |
 
-Chuyển đổi duy nhất nằm ở `diagram/model.ts`: `toFlowNode` / `toFlowEdge` / `fromFlow`.
-`useDiagramStore.getDiagram()` trả về `Diagram` để lưu, gửi AI, xuất JSON/k6.
+The only conversion lives in `diagram/model.ts`: `toFlowNode` / `toFlowEdge` / `fromFlow`.
+`useDiagramStore.getDiagram()` returns a `Diagram` for saving, sending to AI, and exporting JSON/k6.
 
-`ComponentKind` (C#) phải khớp `component-kinds.json` – `ComponentCatalogTests` kiểm tra điều này.
+`ComponentKind` (C#) must match `component-kinds.json` – `ComponentCatalogTests` verifies this.
 
-## 4. Đọc dữ liệu cũ
+## 4. Reading legacy data
 
-`parseDiagram()` ở frontend nhận được:
+`parseDiagram()` in the frontend accepts:
 - schema v2,
-- định dạng cũ `{ metadata, nodes[{ metadata: { label, category, kind?, params? } }], edges[{ data }] }`,
-- định dạng React Flow cũ `{ nodes[{ data }] }`,
-- chuỗi JSON của bất kỳ dạng trên.
+- the old format `{ metadata, nodes[{ metadata: { label, category, kind?, params? } }], edges[{ data }] }`,
+- the old React Flow format `{ nodes[{ data }] }`,
+- a JSON string of any of the above.
 
-Node cũ không có `kind` được suy ra từ tên/công nghệ/category (`inferKind`). Lần Save tiếp theo ghi lại thành v2.
-Server **không** nhận định dạng cũ khi ghi (validator từ chối) – chuyển đổi chỉ xảy ra ở frontend.
+Legacy nodes without `kind` have it inferred from name/technology/category (`inferKind`). The next Save rewrites them as v2.
+The server does **not** accept legacy formats on write (the validator rejects them) – conversion happens only in the frontend.
 
-## 5. Luồng dữ liệu
+## 5. Data flow
 
 ```
 Editor (React Flow) ── fromFlow ──► Diagram v2 ──► PUT /api/diagrams/{id}   (jsonData)

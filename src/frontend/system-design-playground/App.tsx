@@ -10,7 +10,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { EditorPage } from './pages/EditorPage';
 import { ComparePage } from './pages/ComparePage';
 
-/** Khung cho các trang thường: thanh trên + nội dung cuộn */
+/** Layout for regular pages: top bar + scrollable content */
 const PageShell: React.FC = () => (
   <div className="flex flex-col h-screen overflow-hidden bg-canvas text-ink font-sans">
     <AppHeader />
@@ -30,7 +30,7 @@ const App: React.FC = () => (
             </ProtectedRoute>
           }
         >
-          {/* Editor chiếm toàn màn hình, các thanh điều khiển nổi trên canvas */}
+          {/* Editor is full-screen, with controls floating over the canvas */}
           <Route path="/editor" element={<EditorPage />} />
           <Route element={<PageShell />}>
             <Route path="/" element={<Navigate to="/projects" replace />} />

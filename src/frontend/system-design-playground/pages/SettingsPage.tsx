@@ -10,7 +10,7 @@ const Row: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value
   </div>
 );
 
-/** Thông tin tài khoản (chỉ đọc) và dọn dữ liệu cục bộ */
+/** Account info (read-only) and local data cleanup */
 export const SettingsPage: React.FC = () => {
   const { user } = useAuth();
   const [hasDraft, setHasDraft] = useState(() => localStorage.getItem(SCRATCH_STORAGE_KEY) !== null);

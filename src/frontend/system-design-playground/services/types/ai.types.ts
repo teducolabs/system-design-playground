@@ -4,7 +4,7 @@ import type { Diagram } from '../../diagram/model';
  * AI Service Types
  */
 
-/** Sơ đồ gửi lên các endpoint AI: đúng định dạng lưu (schema v2) */
+/** Diagram sent to the AI endpoints: same as the saved format (schema v2) */
 export type BackendDiagramContent = Diagram;
 
 /**
@@ -16,7 +16,7 @@ export interface ChatRequest {
 }
 
 /**
- * Response từ chat endpoint
+ * Response from the chat endpoint
  */
 export interface ChatResponse {
   question: string;
@@ -81,6 +81,6 @@ export type AIAnalysisType =
   | 'cost';
 
 /**
- * Status của AI analysis
+ * Status of an AI analysis
  */
 export type AIAnalysisStatus = 'idle' | 'loading' | 'success' | 'error';

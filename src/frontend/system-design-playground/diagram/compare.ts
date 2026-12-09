@@ -4,9 +4,9 @@ import type { LoadProfileId, SimGraph } from '../simulation/types';
 import { componentOf, kindLabel, type Diagram, type DiagramNode } from './model';
 
 // ============================================
-// So sánh hai phiên bản sơ đồ ngay trên trình duyệt:
-// 1) khác biệt cấu trúc (node thêm/bớt/đổi tham số, kết nối thêm/bớt),
-// 2) chạy cùng một kịch bản tải trên engine mô phỏng cho cả hai rồi so số liệu.
+// Compare two diagram versions directly in the browser:
+// 1) structural differences (nodes added/removed/param changes, connections added/removed),
+// 2) run the same load profile on the simulation engine for both and compare the metrics.
 // ============================================
 
 export interface ParamChange {
@@ -20,10 +20,10 @@ export interface ParamChange {
 export interface NodeChange {
   id: string;
   label: string;
-  /** Mô tả ngắn: "Server group · AWS EC2 Auto Scaling" */
+  /** Short description: "Server group · AWS EC2 Auto Scaling" */
   detail: string;
   params: ParamChange[];
-  /** Đổi loại/sản phẩm, tên hoặc zone */
+  /** Kind/product, name or zone changed */
   notes: string[];
 }
 
@@ -45,7 +45,7 @@ function paramChanges(before: DiagramNode, after: DiagramNode): ParamChange[] {
     .map((def) => ({ key: def.key, label: def.label, unit: def.unit, before: before.params[def.key], after: after.params[def.key] }));
 }
 
-/** So khớp node theo id (phiên bản lưu từ cùng một sơ đồ giữ nguyên id) */
+/** Match nodes by id (versions saved from the same diagram keep their ids) */
 export function diffDiagrams(before: Diagram, after: Diagram): DiagramDiff {
   const beforeNodes = new Map(before.nodes.map((n) => [n.id, n]));
   const afterNodes = new Map(after.nodes.map((n) => [n.id, n]));
@@ -81,17 +81,17 @@ export function isEmptyDiff(diff: DiagramDiff): boolean {
   return !diff.added.length && !diff.removed.length && !diff.changed.length && !diff.addedEdges.length && !diff.removedEdges.length;
 }
 
-// ---------- Chạy mô phỏng không giao diện ----------
+// ---------- Headless simulation run ----------
 
 export interface RunSummary {
-  /** Trung bình trên nửa sau của lần chạy, khi hệ thống đã ổn định */
+  /** Average over the second half of the run, once the system has stabilized */
   throughput: number;
   offered: number;
   errorRate: number;
   p50LatencyMs: number | null;
   p95LatencyMs: number | null;
   p99LatencyMs: number | null;
-  /** Mức dùng tài nguyên cao nhất của node nóng nhất */
+  /** Peak resource usage of the hottest node */
   peakUtilization: number;
   hottestNode: string | null;
   crashes: number;
@@ -114,7 +114,7 @@ function meanOrNull(values: (number | null)[]): number | null {
   return present.length ? mean(present) : null;
 }
 
-/** Chạy engine `seconds` giây mô phỏng với seed cố định; cùng seed và kịch bản thì hai phiên bản so được với nhau */
+/** Run the engine for `seconds` simulated seconds with a fixed seed; with the same seed and load profile the two versions are comparable */
 export function runHeadless(diagram: Diagram, seconds: number, loadProfile: LoadProfileId = 'baseline', seed = 1): RunSummary {
   const engine = new SimulationEngine(diagramToSimGraph(diagram), { seed, loadProfile });
   const ticks = Math.round(seconds / TICK_SECONDS);
@@ -126,7 +126,7 @@ export function runHeadless(diagram: Diagram, seconds: number, loadProfile: Load
 
   for (let i = 0; i < ticks; i++) {
     engine.step();
-    // Snapshot đủ dày để bắt đỉnh, nhưng không mỗi tick cho đỡ tốn
+    // Snapshots dense enough to catch peaks, but not every tick to save work
     if (i % 5 !== 4) continue;
     const snapshot = engine.snapshot();
     sourceCount = snapshot.sourceCount;

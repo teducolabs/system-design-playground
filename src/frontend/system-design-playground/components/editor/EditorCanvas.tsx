@@ -19,16 +19,16 @@ import { FlowEdge } from './FlowEdge';
 const nodeTypes = { [NODE_TYPE]: ComponentNode };
 const edgeTypes = { [EDGE_TYPE]: FlowEdge };
 
-/** Lề khi canh sơ đồ vào khung canvas (các panel đã gắn cố định, không còn che canvas) */
+/** Padding when fitting the diagram to the canvas (panels are docked and no longer cover the canvas) */
 const INSETS = { left: 32, right: 32, top: 32, bottom: 32 };
 
-/** id của khung canvas, để thêm node vào giữa vùng đang nhìn thấy */
+/** id of the canvas frame, used to add nodes at the center of the visible area */
 export const CANVAS_ELEMENT_ID = 'editor-canvas';
 
-/** Nửa kích thước thẻ node, để điểm thả rơi vào giữa thẻ */
+/** Half the node card size, so the drop point lands at the card center */
 const NODE_HALF = { x: 114, y: 34 };
 
-/** Canvas sơ đồ (vùng giữa editor): nền chấm, kéo thả từ thư viện, nối dây, phóng to/thu nhỏ */
+/** Diagram canvas (center of the editor): dotted background, drag and drop from the library, wiring, zoom in/out */
 export const EditorCanvas: React.FC = () => {
   const nodes = useDiagramStore((s) => s.nodes);
   const edges = useDiagramStore((s) => s.edges);
@@ -42,7 +42,7 @@ export const EditorCanvas: React.FC = () => {
   const { screenToFlowPosition, setViewport, getNodes } = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
 
-  // Mở sơ đồ hoặc nạp template thì canh sơ đồ vào phần canvas không bị panel che
+  // When opening a diagram or loading a template, fit the diagram to the canvas area not covered by panels
   useEffect(() => {
     const timer = setTimeout(() => {
       const nodes = getNodes();
@@ -56,7 +56,7 @@ export const EditorCanvas: React.FC = () => {
     return () => clearTimeout(timer);
   }, [viewRequest, getNodes, setViewport]);
 
-  // Ctrl/Cmd+D: nhân bản node đang chọn (bỏ qua khi đang gõ trong ô nhập)
+  // Ctrl/Cmd+D: duplicate the selected node (ignored while typing in an input)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'd') return;

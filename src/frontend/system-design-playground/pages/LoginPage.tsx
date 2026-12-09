@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 /**
- * Login Page - Màn hình đăng nhập
+ * Login Page - sign-in screen
  */
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -19,12 +19,12 @@ export const LoginPage: React.FC = () => {
 
     // Validation
     if (!email || !password) {
-      setError('Email và password là bắt buộc');
+      setError('Email and password are required');
       return;
     }
 
     if (!/\S+@\S+\.\S+/.test(email)) {
-      setError('Email không hợp lệ');
+      setError('Invalid email address');
       return;
     }
 
@@ -34,7 +34,7 @@ export const LoginPage: React.FC = () => {
       navigate('/');
     } catch (err) {
       console.error('Login error:', err);
-      setError('Email hoặc mật khẩu không đúng. Vui lòng thử lại.');
+      setError('Incorrect email or password. Please try again.');
     }
   };
 
@@ -46,7 +46,7 @@ export const LoginPage: React.FC = () => {
           <h1 className="text-3xl font-bold text-gray-800 mb-2">
             System Design Playground
           </h1>
-          <p className="text-gray-600">Đăng nhập để tiếp tục</p>
+          <p className="text-gray-600">Sign in to continue</p>
         </div>
 
         {/* Login Form */}
@@ -84,7 +84,7 @@ export const LoginPage: React.FC = () => {
               htmlFor="password"
               className="block text-sm font-medium text-gray-700 mb-2"
             >
-              Mật khẩu
+              Password
             </label>
             <input
               id="password"
@@ -126,10 +126,10 @@ export const LoginPage: React.FC = () => {
                     d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                   />
                 </svg>
-                Đang đăng nhập...
+                Signing in...
               </>
             ) : (
-              'Đăng nhập'
+              'Sign in'
             )}
           </button>
         </form>
@@ -137,7 +137,7 @@ export const LoginPage: React.FC = () => {
         {/* Demo Credentials */}
         <div className="mt-6 pt-6 border-t border-gray-200">
           <p className="text-xs text-gray-500 text-center mb-2">
-            Tài khoản demo:
+            Demo account:
           </p>
           <div className="bg-gray-50 rounded-lg p-3 text-xs font-mono">
             <p className="text-gray-700">

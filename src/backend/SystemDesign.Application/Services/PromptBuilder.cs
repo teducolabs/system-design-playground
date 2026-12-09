@@ -6,15 +6,15 @@ using SystemDesign.Domain.Models;
 namespace SystemDesign.Application.Services;
 
 /// <summary>
-/// Dựng mô tả văn bản của sơ đồ (schema v2) để gửi cho AI.
-/// Gồm: danh sách thành phần với tham số, luồng request, nguồn tải và vài nhận xét cấu trúc
-/// tính sẵn (điểm lỗi đơn, thành phần không nối, zone) để AI không phải tự suy ra.
+/// Builds a text description of a diagram (schema v2) to send to the AI.
+/// Includes: the component list with parameters, request flow, load sources and a few precomputed
+/// structural notes (single points of failure, unconnected components, zones) so the AI does not have to infer them.
 /// </summary>
 public class PromptBuilder
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
-    /// <summary>Mô tả ngắn hành vi của từng kind, để AI hiểu đúng vai trò thay vì đoán theo tên sản phẩm</summary>
+    /// <summary>Short behavior description per kind, so the AI understands the role instead of guessing from the product name</summary>
     private static readonly Dictionary<ComponentKind, string> KindDescriptions = new()
     {
         [ComponentKind.TrafficSource] = "traffic source (clients sending requests)",
@@ -42,7 +42,7 @@ public class PromptBuilder
 
     private static readonly HashSet<ComponentKind> Messaging = [ComponentKind.Queue, ComponentKind.PubSub, ComponentKind.EventStream];
 
-    /// <summary>Kind chạy trên đúng một máy nếu không có tham số nhân bản</summary>
+    /// <summary>Kinds that run on exactly one machine unless a replication parameter is set</summary>
     private static readonly HashSet<ComponentKind> SingleMachineKinds = [ComponentKind.Server, ComponentKind.Worker, ComponentKind.RelationalDb, ComponentKind.DocumentDb];
 
     public string BuildFromDiagram(DiagramContent diagram)
@@ -106,7 +106,7 @@ public class PromptBuilder
         return sb.ToString();
     }
 
-    /// <summary>Nhận xét cấu trúc tính sẵn: điểm lỗi đơn, thành phần không nhận tải, zone</summary>
+    /// <summary>Precomputed structural notes: single points of failure, components receiving no traffic, zones</summary>
     public static IReadOnlyList<string> StructuralNotes(IReadOnlyList<DiagramNode> nodes, IReadOnlyList<DiagramEdge> edges)
     {
         var notes = new List<string>();

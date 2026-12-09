@@ -8,12 +8,12 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Scenarios.Queries;
 
 /// <summary>
-/// Query để lấy danh sách scenarios của một diagram
+/// Query to get the scenarios of a diagram
 /// </summary>
 public sealed record GetScenariosByDiagramQuery(Guid DiagramId) : IRequest<Result<IEnumerable<ScenarioDto>>>;
 
 /// <summary>
-/// Handler xử lý GetScenariosByDiagramQuery
+/// Handler for GetScenariosByDiagramQuery
 /// </summary>
 public sealed class GetScenariosByDiagramHandler(IRepository<Scenario> repository) 
     : IRequestHandler<GetScenariosByDiagramQuery, Result<IEnumerable<ScenarioDto>>>
@@ -31,7 +31,7 @@ public sealed class GetScenariosByDiagramHandler(IRepository<Scenario> repositor
         }
         catch (Exception ex)
         {
-            return Result<IEnumerable<ScenarioDto>>.Failure($"Lỗi khi lấy scenarios: {ex.Message}");
+            return Result<IEnumerable<ScenarioDto>>.Failure($"Error getting scenarios: {ex.Message}");
         }
     }
 }

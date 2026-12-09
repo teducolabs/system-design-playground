@@ -3,10 +3,10 @@ using System.Text.Json.Serialization;
 namespace SystemDesign.Domain.Enums;
 
 /// <summary>
-/// Kiểu hành vi của một thành phần trên sơ đồ.
-/// Engine mô phỏng chỉ dựa vào Kind; tên sản phẩm (EC2, Redis, ...) chỉ là nhãn trong catalog.
-/// Danh sách này PHẢI khớp với src/shared/catalog/component-kinds.json
-/// (được kiểm tra bởi ComponentCatalogTests).
+/// Behavior kind of a component on the diagram.
+/// The simulation engine relies only on Kind; product names (EC2, Redis, ...) are just catalog labels.
+/// This list MUST match src/shared/catalog/component-kinds.json
+/// (verified by ComponentCatalogTests).
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ComponentKind>))]
 public enum ComponentKind

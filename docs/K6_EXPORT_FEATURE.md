@@ -1,33 +1,33 @@
-# Xuất script k6
+# k6 Script Export
 
-Menu **⋯ → Export k6 load test** sinh `load-test.js` từ sơ đồ đang mở (`utils/exportK6.ts`).
+The menu **⋯ → Export k6 load test** generates `load-test.js` from the currently open diagram (`utils/exportK6.ts`).
 
-## Cách ánh xạ
+## Mapping
 
-| Sơ đồ | k6 |
+| Diagram | k6 |
 |---|---|
-| Mỗi kết nối *traffic source → thành phần đầu tiên* | Một scenario, `exec: hit` |
-| `requestsPerSecond` của source (chia đều nếu source nối nhiều nơi) | `rate` của arrival-rate executor |
-| `users` của source | `maxVUs` – tải là vòng kín như trong mô phỏng |
-| `timeoutMs` của source | timeout của `http.get` |
-| Kịch bản tải đang chọn (Baseline / Morning ramp / Flash crowd / Ramp then spike) | Baseline → `constant-arrival-rate`; kịch bản khác → `ramping-arrival-rate`, mỗi stage 10 s theo hệ số của kịch bản |
-| p95 mô phỏng 30 s ở tải cơ bản × 1,5 | threshold `http_req_duration: p(95)<…` |
+| Each *traffic source → first component* connection | One scenario, `exec: hit` |
+| The source's `requestsPerSecond` (split evenly if the source connects to several targets) | `rate` of the arrival-rate executor |
+| The source's `users` | `maxVUs` – load is closed-loop, as in the simulation |
+| The source's `timeoutMs` | `http.get` timeout |
+| The selected load scenario (Baseline / Morning ramp / Flash crowd / Ramp then spike) | Baseline → `constant-arrival-rate`; other scenarios → `ramping-arrival-rate`, one 10 s stage per scenario multiplier |
+| p95 from a 30 s simulation at baseline load × 1.5 | threshold `http_req_duration: p(95)<…` |
 | — | threshold `http_req_failed: rate<0.01` |
 
-## Chạy
+## Running
 
 ```bash
-# Một URL cho mọi entry
+# One URL for every entry
 k6 run -e BASE_URL=https://staging.example.com load-test.js
 
-# Hoặc URL riêng cho từng entry (tên biến in ở đầu file, ví dụ URL_ALB)
+# Or a separate URL per entry (variable names are printed at the top of the file, e.g. URL_ALB)
 k6 run -e URL_ALB=https://staging.example.com/api/products load-test.js
 ```
 
-## Giới hạn
+## Limitations
 
-- Chỉ sinh request `GET`; sơ đồ không mô tả method, path hay payload.
-- Ngưỡng p95 lấy từ mô hình, không phải đo thật – coi là điểm khởi đầu, chỉnh sau lần chạy đầu tiên.
-- Không có traffic source nối vào thành phần nào thì không xuất được.
+- Only `GET` requests are generated; the diagram does not describe methods, paths, or payloads.
+- The p95 threshold comes from the model, not real measurements – treat it as a starting point and tune it after the first run.
+- Export fails if no traffic source is connected to any component.
 
 Test: `utils/exportK6.test.ts` (vitest).

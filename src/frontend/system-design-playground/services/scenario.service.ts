@@ -6,21 +6,21 @@ import type { ScenarioDto, CreateScenarioDto, UpdateScenarioDto } from './types/
  */
 export const scenarioApi = {
   /**
-   * Lấy tất cả scenarios của một diagram
+   * Get all scenarios of a diagram
    */
   getByDiagram: async (diagramId: string): Promise<ScenarioDto[]> => {
     return fetchAPI<ScenarioDto[]>(`/api/diagrams/${diagramId}/scenarios`);
   },
 
   /**
-   * Lấy scenario theo ID
+   * Get a scenario by ID
    */
   getById: async (id: string): Promise<ScenarioDto> => {
     return fetchAPI<ScenarioDto>(`/api/scenarios/${id}`);
   },
 
   /**
-   * Tạo scenario mới
+   * Create a new scenario
    */
   create: async (diagramId: string, data: CreateScenarioDto): Promise<ScenarioDto> => {
     return fetchAPI<ScenarioDto>(`/api/diagrams/${diagramId}/scenarios`, {
@@ -30,7 +30,7 @@ export const scenarioApi = {
   },
 
   /**
-   * Cập nhật scenario
+   * Update a scenario
    */
   update: async (id: string, data: UpdateScenarioDto): Promise<ScenarioDto> => {
     return fetchAPI<ScenarioDto>(`/api/scenarios/${id}`, {

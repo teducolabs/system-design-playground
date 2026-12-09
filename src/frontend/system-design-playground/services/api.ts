@@ -1,6 +1,6 @@
 /**
  * API Client Service
- * Common utilities cho tất cả HTTP requests tới backend
+ * Common utilities for all HTTP requests to the backend
  */
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://localhost:7074';
@@ -13,8 +13,8 @@ const getAuthToken = (): string | null => {
 };
 
 /**
- * Generic fetch wrapper với error handling và JWT authentication
- * Sử dụng bởi tất cả service layers
+ * Generic fetch wrapper with error handling and JWT authentication
+ * Used by all service layers
  */
 export async function fetchAPI<T>(
   endpoint: string,

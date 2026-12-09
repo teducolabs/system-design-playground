@@ -6,7 +6,7 @@ import { ZONES, type SimEvent } from '../../simulation/types';
 import { formatSimTime } from '../../simulation/format';
 import { SectionTitle } from './ui';
 
-/** Cài đặt mô phỏng: seed, dừng ở lần crash đầu, zone outage */
+/** Simulation settings: seed, stop on first crash, zone outage */
 export const SimulationSettings: React.FC = () => {
   const seed = useLiveSimStore((s) => s.seed);
   const setSeed = useLiveSimStore((s) => s.setSeed);
@@ -73,13 +73,13 @@ const SEVERITY_ICON: Record<SimEvent['severity'], React.ReactNode> = {
   critical: <AlertOctagon className="w-4 h-4 text-red-600 shrink-0" aria-label="Critical" />,
 };
 
-/** Nhật ký sự kiện của lần chạy: crash, restart, scale, quá tải, zone. Bấm để chọn node liên quan */
+/** Event log for the run: crash, restart, scale, overload, zone. Click to select the related node */
 export const EventLog: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const events = useLiveSimStore((s) => s.events);
   const markEventsRead = useLiveSimStore((s) => s.markEventsRead);
   const selectNode = useDiagramStore((s) => s.selectNode);
 
-  // Đang mở danh sách thì sự kiện mới coi như đã đọc
+  // While the list is open, new events count as read
   useEffect(() => {
     markEventsRead();
   }, [events.length, markEventsRead]);

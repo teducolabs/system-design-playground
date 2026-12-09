@@ -36,7 +36,7 @@ import {
   Zap,
 } from 'lucide-react';
 
-/** Tất cả icon mà catalog và các sơ đồ cũ có thể tham chiếu theo tên */
+/** All icons that the catalog and older diagrams may reference by name */
 export const ICONS: Record<string, React.FC<any>> = {
   Activity,
   Laptop,

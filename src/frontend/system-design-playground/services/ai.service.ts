@@ -12,11 +12,11 @@ import type {
 
 /**
  * AI Service
- * Tích hợp với các AI endpoints để phân tích và tư vấn kiến trúc hệ thống
+ * Integrates with the AI endpoints to analyze and advise on system architecture
  */
 export const aiApi = {
   /**
-   * Test AI service với câu hỏi đơn giản
+   * Test the AI service with a simple question
    */
   test: async (question?: string): Promise<{ question: string; answer: string; timestamp: string }> => {
     const params = question ? `?question=${encodeURIComponent(question)}` : '';
@@ -24,7 +24,7 @@ export const aiApi = {
   },
 
   /**
-   * Chat với AI sử dụng custom prompts
+   * Chat with the AI using custom prompts
    */
   chat: async (request: ChatRequest): Promise<ChatResponse> => {
     return fetchAPI<ChatResponse>('/api/ai/chat', {
@@ -34,8 +34,8 @@ export const aiApi = {
   },
 
   /**
-   * Phân tích kiến trúc hệ thống tổng thể
-   * Đưa ra đánh giá, điểm mạnh, vấn đề tiềm ẩn và đề xuất cải thiện
+   * Analyze the overall system architecture
+   * Provides an assessment, strengths, potential issues and improvement suggestions
    */
   analyzeArchitecture: async (diagramData: BackendDiagramContent): Promise<AIAnalysisResponse> => {
     return fetchAPI<AIAnalysisResponse>('/api/ai/analyze-architecture', {
@@ -45,8 +45,8 @@ export const aiApi = {
   },
 
   /**
-   * Đề xuất cải thiện performance
-   * Tập trung vào latency, throughput, scalability, resource usage
+   * Suggest performance improvements
+   * Focuses on latency, throughput, scalability, resource usage
    */
   suggestPerformance: async (diagramData: BackendDiagramContent): Promise<AIAnalysisResponse> => {
     return fetchAPI<AIAnalysisResponse>('/api/ai/suggest-performance', {
@@ -56,8 +56,8 @@ export const aiApi = {
   },
 
   /**
-   * Phát hiện các vấn đề bảo mật tiềm ẩn
-   * Xác định lỗ hổng, điểm yếu trong auth/authz, data security
+   * Detect potential security issues
+   * Identifies vulnerabilities and weaknesses in auth/authz and data security
    */
   detectSecurityIssues: async (diagramData: BackendDiagramContent): Promise<AIAnalysisResponse> => {
     return fetchAPI<AIAnalysisResponse>('/api/ai/detect-security-issues', {
@@ -67,8 +67,8 @@ export const aiApi = {
   },
 
   /**
-   * Tạo tài liệu kiến trúc chi tiết (Markdown format)
-   * Bao gồm executive summary, system overview, technical specs, v.v.
+   * Generate detailed architecture documentation (Markdown format)
+   * Includes executive summary, system overview, technical specs, etc.
    */
   generateDocumentation: async (
     diagramData: BackendDiagramContent,
@@ -86,8 +86,8 @@ export const aiApi = {
   },
 
   /**
-   * So sánh kiến trúc với các design patterns phổ biến
-   * Xác định pattern đang sử dụng, so sánh với best practices, đề xuất patterns phù hợp hơn
+   * Compare the architecture against common design patterns
+   * Identifies the patterns in use, compares them with best practices, and suggests better-fitting patterns
    */
   compareWithPatterns: async (diagramData: BackendDiagramContent): Promise<AIAnalysisResponse> => {
     return fetchAPI<AIAnalysisResponse>('/api/ai/compare-patterns', {
@@ -97,8 +97,8 @@ export const aiApi = {
   },
 
   /**
-   * Ước tính chi phí vận hành hệ thống
-   * Dựa trên cấu hình và traffic dự kiến
+   * Estimate the system's operating cost
+   * Based on the configuration and expected traffic
    */
   estimateCost: async (
     diagramData: BackendDiagramContent,

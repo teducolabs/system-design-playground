@@ -8,12 +8,12 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Diagrams.Queries;
 
 /// <summary>
-/// Query để search diagrams theo tên
+/// Query to search diagrams by name
 /// </summary>
 public sealed record SearchDiagramsByNameQuery(string Keyword) : IRequest<Result<IEnumerable<DiagramDto>>>;
 
 /// <summary>
-/// Handler xử lý SearchDiagramsByNameQuery
+/// Handler for SearchDiagramsByNameQuery
 /// </summary>
 public sealed class SearchDiagramsByNameHandler(IRepository<Diagram> repository) 
     : IRequestHandler<SearchDiagramsByNameQuery, Result<IEnumerable<DiagramDto>>>
@@ -22,7 +22,7 @@ public sealed class SearchDiagramsByNameHandler(IRepository<Diagram> repository)
     {
         try
         {
-            // PostgreSQL so sánh chuỗi phân biệt hoa thường (khác SQL Server), nên hạ cả hai vế về chữ thường
+            // PostgreSQL string comparison is case-sensitive (unlike SQL Server), so lowercase both sides
             var keyword = request.Keyword.ToLower();
             var diagrams = await repository.FindAsync(
                 d => !d.IsDeleted && d.Name.ToLower().Contains(keyword),
@@ -33,7 +33,7 @@ public sealed class SearchDiagramsByNameHandler(IRepository<Diagram> repository)
         }
         catch (Exception ex)
         {
-            return Result<IEnumerable<DiagramDto>>.Failure($"Lỗi khi tìm kiếm diagram: {ex.Message}");
+            return Result<IEnumerable<DiagramDto>>.Failure($"Error searching diagrams: {ex.Message}");
         }
     }
 }

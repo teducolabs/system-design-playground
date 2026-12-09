@@ -22,16 +22,16 @@ public static class DependencyInjection
                 npgsqlOptions =>
                 {
                     npgsqlOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
-                    // 3 lần thử lại, chờ tối đa 5 giây, không thêm mã lỗi tuỳ biến
+                    // 3 retries, up to 5 seconds delay, no custom error codes
                     npgsqlOptions.EnableRetryOnFailure(3, TimeSpan.FromSeconds(5), null);
                     npgsqlOptions.CommandTimeout(30);
                 });
 
-            // Thêm interceptors nếu cần
+            // Add interceptors if needed
             // options.AddInterceptors(new AuditableEntityInterceptor());
         });
 
-        // Đăng ký repositories
+        // Register repositories
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
         return services;

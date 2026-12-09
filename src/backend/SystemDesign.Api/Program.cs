@@ -17,7 +17,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
 builder.Services.AddPersistence(builder.Configuration);
 
-// Cấu hình JWT Authentication
+// Configure JWT authentication
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var secretKey = jwtSettings["SecretKey"] 
     ?? throw new InvalidOperationException("JWT SecretKey is not configured");
@@ -42,10 +42,10 @@ builder.Services.AddAuthentication(options =>
         ValidIssuer = issuer,
         ValidAudience = audience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
-        ClockSkew = TimeSpan.Zero // Không cho phép token expired lệch thời gian
+        ClockSkew = TimeSpan.Zero // No clock skew tolerance for expired tokens
     };
 
-    // Custom response cho JWT validation errors
+    // Custom response for JWT validation errors
     options.Events = new JwtBearerEvents
     {
         OnAuthenticationFailed = context =>
@@ -58,7 +58,7 @@ builder.Services.AddAuthentication(options =>
         },
         OnChallenge = context =>
         {
-            // Skip default behavior để middleware tự xử lý
+            // Skip default behavior so the middleware handles it
             context.HandleResponse();
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             context.Response.ContentType = "application/json";
@@ -75,18 +75,18 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-// Cấu hình Authorization với Policies
+// Configure authorization policies
 builder.Services.AddAuthorization(options =>
 {
-    // Policy để kiểm tra user có phải Owner của resource
+    // Policy that checks whether the user is the Owner of the resource
     options.AddPolicy("OwnerOnly", policy => 
         policy.Requirements.Add(new SystemDesign.Api.Auth.Requirements.OwnerRequirement()));
     
-    // Policy cho Admin role
+    // Policy for Admin role
     options.AddPolicy("AdminOnly", policy => 
         policy.RequireRole("Admin"));
     
-    // Policy cho authenticated users
+    // Policy for authenticated users
     options.AddPolicy("AuthenticatedUser", policy => 
         policy.RequireAuthenticatedUser());
 });
@@ -98,16 +98,16 @@ builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationH
 // Register JWT Token Service
 builder.Services.AddSingleton<SystemDesign.Api.Auth.JwtTokenService>();
 
-// Cấu hình JSON Serialization cho Enum
+// Configure JSON serialization for enums
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 
-// Cấu hình OpenAPI (Swagger) cho .NET 10
+// Configure OpenAPI (Swagger) for .NET 10
 builder.Services.AddOpenApi();
 
-// Cấu hình CORS
+// Configure CORS
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -151,23 +151,23 @@ app.UseCors(); // Enable CORS for all environments
 
 if (app.Environment.IsDevelopment())
 {
-    // Sử dụng OpenAPI UI (Swagger UI trong .NET 10)
+    // Use the OpenAPI UI (Swagger UI in .NET 10)
     app.MapOpenApi();
     
-    // Thêm Scalar UI (thay thế cho SwaggerUI, hiện đại hơn)
+    // Add Scalar UI (a more modern replacement for SwaggerUI)
     app.MapScalarApiReference();
 }
 
 app.UseHttpsRedirection();
 
-// Middleware để xử lý 401 Unauthorized response
+// Middleware that handles 401 Unauthorized responses
 app.UseUnauthorizedResponse();
 
-// Authentication & Authorization - thứ tự quan trọng!
+// Authentication & Authorization - order matters!
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Map tất cả endpoints
+// Map all endpoints
 app.MapAuthEndpoints();
 app.MapResourceAuthEndpoints();
 app.MapDiagramEndpoints();

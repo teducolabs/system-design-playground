@@ -4,7 +4,7 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Mappings;
 
 /// <summary>
-/// Extension methods để mapping Diagram entity sang DTO
+/// Extension methods to map the Diagram entity to DTOs
 /// </summary>
 public static class DiagramMappings
 {

@@ -1,10 +1,10 @@
-# PromptBuilder – dựng mô tả sơ đồ cho AI
+# PromptBuilder – describing the diagram for AI
 
-`SystemDesign.Application/Services/PromptBuilder.cs` chuyển sơ đồ schema v2 (`DiagramContent`) thành văn bản
-gửi kèm system prompt tới mô hình. Mục tiêu: mô hình đọc đúng vai trò từng thành phần (theo `kind`, không đoán theo tên
-sản phẩm) và có sẵn các nhận xét cấu trúc tính được bằng code.
+`SystemDesign.Application/Services/PromptBuilder.cs` converts a schema v2 diagram (`DiagramContent`) into text
+sent along with the system prompt to the model. Goal: the model correctly understands each component's role (by `kind`, not guessed from the
+product name) and has structural observations computed in code available up front.
 
-## Cấu trúc đầu ra
+## Output structure
 
 ```
 === SYSTEM ARCHITECTURE ===
@@ -32,20 +32,20 @@ Components: 5, connections: 3
 - There is no cache or CDN.
 ```
 
-## Nhận xét cấu trúc (`StructuralNotes`)
+## Structural notes (`StructuralNotes`)
 
-| Nhận xét | Cách tính |
+| Note | How it is computed |
 |---|---|
-| Điểm lỗi đơn | Node kind `server`, `worker`, `relationalDb` (không có `readReplicas`), `documentDb` nằm trên đường đi từ một traffic source |
-| Không nhận tải | Node (trừ source) không đi tới được từ source nào |
-| Zone | Không gán / dồn một zone / trải nhiều zone |
-| Cache | Không có `cache` hoặc `cdn` |
+| Single point of failure | Nodes of kind `server`, `worker`, `relationalDb` (without `readReplicas`), `documentDb` on a path from a traffic source |
+| Receives no traffic | Nodes (other than sources) not reachable from any source |
+| Zone | Not assigned / all in one zone / spread across zones |
+| Cache | No `cache` or `cdn` |
 
-Kết nối từ `queue`, `pubSub`, `eventStream` được đánh dấu `async`.
+Connections from `queue`, `pubSub`, `eventStream` are marked `async`.
 
-## Endpoint dùng PromptBuilder
+## Endpoints using PromptBuilder
 
 `/api/ai/analyze-architecture`, `suggest-performance`, `detect-security-issues`, `compare-patterns`,
-`generate-documentation`, `estimate-cost` – xem [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
+`generate-documentation`, `estimate-cost` – see [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
 
 Test: `SystemDesign.Tests/Services/PromptBuilderTests.cs`.

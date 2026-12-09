@@ -1,13 +1,13 @@
 // ============================================
-// DTO của API sơ đồ. Nội dung sơ đồ (jsonData) là Diagram schema v2 trong diagram/model.ts,
-// khớp với C# DiagramContent / DiagramNode / DiagramEdge.
+// Diagram API DTOs. The diagram content (jsonData) is the Diagram schema v2 in diagram/model.ts,
+// matching C# DiagramContent / DiagramNode / DiagramEdge.
 // ============================================
 
 export interface DiagramDto {
   id: string;
   name: string;
   description?: string;
-  /** JSON của Diagram (schema v2) */
+  /** Diagram JSON (schema v2) */
   jsonData: string;
   version: number;
   createdBy?: string;

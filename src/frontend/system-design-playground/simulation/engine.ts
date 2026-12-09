@@ -1,12 +1,12 @@
 // ============================================
-// Engine mô phỏng theo bước thời gian.
+// Time-step simulation engine.
 //
-// Mô hình dạng "dòng chảy": mỗi tick (100 ms mô phỏng) engine
-//   1. tính khả năng xử lý của từng node từ params (models.ts),
-//   2. đẩy lưu lượng (req/s) đi theo thứ tự topo, áp hàng đợi / giới hạn / định tuyến,
-//   3. cộng dồn độ trễ và tỉ lệ lỗi đầu-cuối theo thứ tự ngược,
-//   4. lấy mẫu một số request đi qua đồ thị để ước lượng p50/p95/p99.
-// Cạnh tạo vòng lặp dùng giá trị của tick trước nên engine không bao giờ treo vì chu trình.
+// A "flow" model: each tick (100 ms of simulated time) the engine
+//   1. computes each node's capacity from its params (models.ts),
+//   2. pushes traffic (req/s) through in topological order, applying queues / limits / routing,
+//   3. accumulates end-to-end latency and error rate in reverse order,
+//   4. samples some requests through the graph to estimate p50/p95/p99.
+// Edges that form cycles use the previous tick's values, so the engine never hangs on a cycle.
 // ============================================
 
 import { MEMORY_KINDS, MESSAGING_KINDS, DATA_KINDS, queueWaitMs, specFor, type NodeSpec } from './models';
@@ -31,7 +31,7 @@ import type {
   ZoneId,
 } from './types';
 
-/** Độ dài một tick mô phỏng (giây) */
+/** Length of one simulation tick (seconds) */
 export const TICK_SECONDS = 0.1;
 
 const SAMPLES_PER_TICK = 40;
@@ -42,13 +42,13 @@ const MAX_SAMPLE_DEPTH = 48;
 const SCALE_OUT_COOLDOWN_SECONDS = 10;
 const SCALE_IN_DELAY_SECONDS = 60;
 const DEFAULT_RESTART_SECONDS = 30;
-/** Request còn nằm trong hàng đợi chỉ giữ bộ đệm, tốn ít bộ nhớ hơn request đang xử lý */
+/** Requests still in the queue only hold a buffer, using less memory than requests being processed */
 const QUEUED_REQUEST_MEMORY_SHARE = 0.25;
 const MAX_SERIES_POINTS = 3600;
 const MAX_EVENTS = 500;
-/** Hết từ chối request bao lâu thì coi là đã hồi phục (tránh báo bật/tắt liên tục) */
+/** How long without rejections before a node counts as recovered (avoids flapping notifications) */
 const RECOVERY_SECONDS = 5;
-/** Cache sau khi bị xoá sạch cần khoảng bấy nhiêu giây để ấm lại (hằng số thời gian) */
+/** Roughly how many seconds a flushed cache needs to warm up again (time constant) */
 const CACHE_WARMUP_SECONDS = 30;
 const FAIL = -1;
 
@@ -62,7 +62,7 @@ interface Smoothed {
   errRps: number;
   rejectRps: number;
   util: number;
-  /** Message vào/ra mỗi giây (queue, stream) */
+  /** Messages in/out per second (queue, stream) */
   inflowRps: number;
   drainRps: number;
 }
@@ -71,15 +71,15 @@ interface RuntimeEdge {
   input: SimEdgeInput;
   from: RuntimeNode;
   to: RuntimeNode;
-  /** Đích nằm trước nguồn trong thứ tự topo (vòng lặp) => dùng lưu lượng tick trước */
+  /** Target precedes source in topological order (cycle) => use the previous tick's traffic */
   lagged: boolean;
   flow: number;
   prevFlow: number;
-  /** Xác suất một request đi qua node nguồn sẽ đi qua cạnh này */
+  /** Probability that a request passing through the source node takes this edge */
   callProb: number;
-  /** Lỗi ở node đích làm hỏng cả request (false với cache trong mẫu cache-aside) */
+  /** Whether an error at the target node fails the whole request (false for the cache in the cache-aside pattern) */
   hard: boolean;
-  /** Message tồn đọng của consumer này (event stream) */
+  /** This consumer's message backlog (event stream) */
   lag: number;
   smoothRps: number;
   smoothResponseRps: number;
@@ -93,18 +93,18 @@ interface RuntimeNode {
   out: RuntimeEdge[];
   in: RuntimeEdge[];
   spec: NodeSpec;
-  // Trạng thái giữ qua các tick
+  // State kept across ticks
   queue: number;
   down: boolean;
   downUntil: number;
   downReason: string | null;
-  /** Lý do bị ép ngừng (kill, zone outage); null nếu không */
+  /** Reason the node is forced down (kill, zone outage); null if not */
   forcedReason: string | null;
   overloaded: boolean;
   calmSince: number | null;
-  /** 0 = cache vừa bị xoá, 1 = đã ấm; nhân vào hit ratio của cache/CDN */
+  /** 0 = cache just flushed, 1 = fully warm; multiplied into the cache/CDN hit ratio */
   cacheWarmth: number;
-  /** Số request đang được xử lý (đã làm mượt) - dùng cho mô hình bộ nhớ */
+  /** Number of requests in process (smoothed) - used by the memory model */
   activeEstimate: number;
   instances: number;
   pending: Array<{ readyAt: number; count: number }>;
@@ -113,7 +113,7 @@ interface RuntimeNode {
   crashAlertUntil: number;
   warm: number;
   idleSince: number | null;
-  // Giá trị tính trong tick
+  // Values computed within the tick
   lambda: number;
   okRate: number;
   errRate: number;
@@ -121,16 +121,16 @@ interface RuntimeNode {
   errorFraction: number;
   utilization: number;
   waitMs: number;
-  /** Tỉ lệ tải / khả năng đã làm mượt - dùng cho công thức thời gian chờ để không giật theo nhiễu từng tick */
+  /** Smoothed load / capacity ratio - used in the wait-time formula so it doesn't jitter with per-tick noise */
   loadRatio: number;
-  /** Độ trễ đầu-cuối đã làm mượt - traffic source dùng cho vòng kín */
+  /** Smoothed end-to-end latency - used by traffic sources for the closed loop */
   latencyEstimateMs: number;
   ownMs: number;
   totalMs: number;
   totalErr: number;
   /**
-   * Phần request vào node hoàn tất thành công trong tick này (tính cả node phía sau).
-   * Khác 1 - totalErr: request còn nằm trong hàng đợi chưa lỗi nhưng cũng chưa xong.
+   * Fraction of requests entering the node that complete successfully this tick (including downstream nodes).
+   * Differs from 1 - totalErr: requests still queued have not failed but are not done either.
    */
   totalDone: number;
   downstreamMs: number;
@@ -145,7 +145,7 @@ interface RuntimeNode {
 interface Sample {
   t: number;
   latencyMs: number;
-  /** 0 = thành công, 1 = timeout phía client, 2 = lỗi */
+  /** 0 = success, 1 = client-side timeout, 2 = error */
   outcome: 0 | 1 | 2;
 }
 
@@ -180,7 +180,7 @@ export class SimulationEngine {
   private failedZones = new Set<ZoneId>();
   private script: ScriptedAction[] = [];
   private scriptCursor = 0;
-  /** Lỗi do script chèn, chồng lên lỗi người dùng chèn */
+  /** Faults injected by the script, layered on top of user-injected faults */
   private scriptFaults = new Map<string, NodeFaults>();
 
   constructor(graph: SimGraph, options: SimOptions) {
@@ -191,12 +191,12 @@ export class SimulationEngine {
     this.updateGraph(graph);
   }
 
-  /** Số lần node bị crash từ đầu lần chạy - worker dùng cho tuỳ chọn "dừng ở lần crash đầu" */
+  /** Number of node crashes since the run started - used by the worker for the "stop on first crash" option */
   get crashCount(): number {
     return this.crashes;
   }
 
-  /** Đổi kịch bản tải; kịch bản bắt đầu tính từ thời điểm hiện tại */
+  /** Change the load profile; the profile starts from the current time */
   setLoadProfile(profile: LoadProfileId): void {
     if (profile === this.loadProfile) return;
     this.loadProfile = profile;
@@ -215,7 +215,7 @@ export class SimulationEngine {
     this.failedZones = next;
   }
 
-  /** Sự kiện mới phát sinh kể từ lần gọi trước */
+  /** New events since the previous call */
   drainEvents(): SimEvent[] {
     const events = this.events.slice(this.eventCursor);
     this.eventCursor = this.events.length;
@@ -243,7 +243,7 @@ export class SimulationEngine {
     };
   }
 
-  /** Chạy các hành động script đã tới giờ */
+  /** Run scripted actions that are due */
   private runScript(t: number): void {
     while (this.scriptCursor < this.script.length && this.script[this.scriptCursor].at <= t + 1e-9) {
       const action = this.script[this.scriptCursor++];
@@ -287,14 +287,14 @@ export class SimulationEngine {
     return loadMultiplier(this.loadProfile, this.time - this.loadProfileStart);
   }
 
-  /** Thời gian mô phỏng đã trôi (giây) */
+  /** Elapsed simulated time (seconds) */
   get time(): number {
     return this.tick * TICK_SECONDS;
   }
 
   /**
-   * Cập nhật sơ đồ khi đang chạy. Node giữ nguyên id và kind thì giữ trạng thái
-   * (hàng đợi, instance, crash...), node mới bắt đầu từ trạng thái rỗng.
+   * Update the diagram while running. Nodes that keep the same id and kind keep their state
+   * (queue, instances, crashes...); new nodes start from an empty state.
    */
   updateGraph(graph: SimGraph): void {
     const previous = this.nodes;
@@ -349,7 +349,7 @@ export class SimulationEngine {
     this.buildOrder();
   }
 
-  /** Chạy một tick mô phỏng */
+  /** Run one simulation tick */
   step(): void {
     const t = this.time;
     this.runScript(t);
@@ -370,7 +370,7 @@ export class SimulationEngine {
         coldFraction: node.coldFraction,
       });
       if (node.spec.routing === 'cache' || node.spec.routing === 'cdn') {
-        // Cache bị xoá thì trượt hết, rồi ấm dần lên khi request ghi lại dữ liệu
+        // A flushed cache misses everything, then warms up as requests write data back
         node.spec.hitRatio *= node.cacheWarmth;
         if (node.cacheWarmth < 1) {
           node.cacheWarmth = Math.min(1, node.cacheWarmth + (1 - node.cacheWarmth) * (TICK_SECONDS / CACHE_WARMUP_SECONDS) + 1e-4);
@@ -418,14 +418,14 @@ export class SimulationEngine {
     };
   }
 
-  /** Các điểm chuỗi thời gian (mỗi giây mô phỏng một điểm) chưa được lấy ra */
+  /** Time-series points (one per simulated second) not yet drained */
   drainSeries(): SeriesPoint[] {
     const points = this.series.slice(this.seriesCursor);
     this.seriesCursor = this.series.length;
     return points;
   }
 
-  // ---------- Dựng đồ thị ----------
+  // ---------- Graph construction ----------
 
   private initialInstances(input: SimNodeInput): number {
     const p = input.params;
@@ -486,12 +486,12 @@ export class SimulationEngine {
     };
   }
 
-  /** Thứ tự topo bằng DFS (bắt đầu từ traffic source); cạnh ngược chiều bị đánh dấu lagged */
+  /** Topological order via DFS (starting from traffic sources); back edges are marked lagged */
   private buildOrder(): void {
     const visited = new Set<RuntimeNode>();
     const postOrder: RuntimeNode[] = [];
     const visit = (root: RuntimeNode) => {
-      // DFS không đệ quy để sơ đồ dài không làm tràn stack
+      // Iterative DFS so long diagrams don't overflow the stack
       const stack: Array<{ node: RuntimeNode; next: number }> = [{ node: root, next: 0 }];
       visited.add(root);
       while (stack.length > 0) {
@@ -522,7 +522,7 @@ export class SimulationEngine {
     }
   }
 
-  // ---------- Vòng đời: khởi động lại, autoscale ----------
+  // ---------- Lifecycle: restart, autoscale ----------
 
   private lifecycle(t: number): void {
     for (const node of this.order) {
@@ -530,7 +530,7 @@ export class SimulationEngine {
         node.down = false;
         node.downReason = null;
         node.queue = 0;
-        // Tiến trình mới chưa biết gì về độ trễ phía sau; dùng số cũ sẽ khiến nó "crash lại" ngay vì bộ nhớ ước tính sai
+        // A fresh process knows nothing about downstream latency; reusing the old value would make it "crash again" immediately from a wrong memory estimate
         node.downstreamMs = 0;
         node.activeEstimate = 0;
         this.emit('restart', 'info', `${node.input.label} restarted`, node.input.id);
@@ -558,7 +558,7 @@ export class SimulationEngine {
     const starved = node.instances === 0 && node.lambda > 0;
 
     if ((util > target || starved) && node.instances + pendingCount < p.maxInstances && t - node.lastScaleAt >= SCALE_OUT_COOLDOWN_SECONDS) {
-      // Instance đang khởi động được tính vào sức chứa để không scale thừa trong lúc chờ
+      // Instances still starting count toward capacity to avoid over-scaling while waiting
       const desired = Math.max(Math.ceil((Math.max(node.instances, 1) * Math.max(util, target)) / target), node.instances + 1);
       const add = Math.min(p.maxInstances - node.instances - pendingCount, desired - node.instances - pendingCount);
       if (add > 0) {
@@ -590,7 +590,7 @@ export class SimulationEngine {
     node.queue = 0;
   }
 
-  // ---------- Lưu lượng ----------
+  // ---------- Traffic ----------
 
   private incomingRate(node: RuntimeNode): number {
     let rate = 0;
@@ -598,15 +598,15 @@ export class SimulationEngine {
     return rate;
   }
 
-  /** Traffic source vòng kín: mỗi user chỉ có một request đang chờ */
+  /** Closed-loop traffic source: each user has only one outstanding request */
   private sourceRate(node: RuntimeNode): number {
     const p = node.input.params;
     const multiplier = this.currentLoadMultiplier();
     const latencyMs = Math.min(Math.max(node.latencyEstimateMs, 1), p.timeoutMs);
-    // Kịch bản tải nhân cả số user lẫn tốc độ mục tiêu: đám đông là thêm người, không chỉ thêm request
+    // The load profile scales both user count and target rate: a crowd means more people, not just more requests
     const closedLoopLimit = (p.users * multiplier) / (latencyMs / 1000);
     const rate = Math.min(p.requestsPerSecond * multiplier, closedLoopLimit);
-    // Dao động kiểu Poisson: số request mỗi tick lệch quanh kỳ vọng
+    // Poisson-style fluctuation: requests per tick vary around the expected value
     const expected = rate * TICK_SECONDS;
     const sd = Math.min(0.5, 1 / Math.sqrt(Math.max(expected, 1)));
     return Math.max(0, rate * (1 + sd * normal(this.rng)));
@@ -733,7 +733,7 @@ export class SimulationEngine {
     if (MEMORY_KINDS.has(node.input.kind)) {
       lost = this.updateMemory(node, ok / TICK_SECONDS, t);
       if (lost > 0) {
-        // Crash: mọi request đang nằm trong node bị mất, không có gì đi tiếp xuống dưới
+        // Crash: every request inside the node is lost, nothing continues downstream
         this.clearOutflows(node);
         ok = 0;
       }
@@ -746,7 +746,7 @@ export class SimulationEngine {
     if (lost > 0) node.errorFraction = 1;
   }
 
-  /** Serverless: instance mới phải khởi động lạnh; instance rảnh quá lâu bị thu hồi */
+  /** Serverless: new instances must cold start; instances idle too long are reclaimed */
   private updateWarmPool(node: RuntimeNode, lambda: number, arrivals: number, t: number): void {
     const p = node.input.params;
     const needed = Math.min(p.maxConcurrency, (lambda * (p.durationMs + node.downstreamMs)) / 1000);
@@ -769,10 +769,10 @@ export class SimulationEngine {
     }
   }
 
-  /** Bộ nhớ = base + memory/request × số request đang nằm trong node. Vượt RAM thì crash. Trả về số request mất do crash. */
+  /** Memory = base + memory/request × requests inside the node. Exceeding RAM crashes it. Returns the number of requests lost to the crash. */
   private updateMemory(node: RuntimeNode, okRate: number, t: number): number {
     const p = node.input.params;
-    // Số request đang xử lý không nhảy tức thời khi độ trễ phía sau tăng: chúng tích tụ dần (làm mượt ~1 s)
+    // In-process requests don't jump instantly when downstream latency rises: they build up gradually (~1 s smoothing)
     const targetActive = (okRate * (node.spec.serviceMs + node.downstreamMs)) / 1000;
     node.activeEstimate += SMOOTH_ALPHA * (targetActive - node.activeEstimate);
     const active = node.activeEstimate;
@@ -812,8 +812,8 @@ export class SimulationEngine {
   }
 
   /**
-   * Chia lưu lượng thành công của node xuống các cạnh ra.
-   * Trả về phần lưu lượng không có đích nhận (req/s) - phần này tính là lỗi.
+   * Split the node's successful traffic across its outgoing edges.
+   * Returns the traffic with no receiving target (req/s) - this counts as errors.
    */
   private route(node: RuntimeNode, okRate: number): number {
     const spec = node.spec;
@@ -821,7 +821,7 @@ export class SimulationEngine {
       case 'split':
       case 'cdn': {
         const share = spec.routing === 'cdn' ? 1 - spec.hitRatio : 1;
-        // Router bỏ qua đích đang chết (health check); client thì không biết đích nào chết
+        // Routers skip dead targets (health check); clients don't know which targets are dead
         const targets = node.out.filter((edge) => node.isSource || !edge.to.down);
         const totalWeight = targets.reduce((sum, edge) => sum + Math.max(edge.input.weight, 0), 0);
         for (const edge of node.out) edge.callProb = 0;
@@ -847,8 +847,8 @@ export class SimulationEngine {
   }
 
   /**
-   * callAll: gọi mọi node con. Nếu node vừa nối cache vừa nối database thì đó là cache-aside:
-   * database chỉ nhận phần trượt cache, cache lỗi thì rơi về database thay vì làm hỏng request.
+   * callAll: call every child node. If the node connects to both a cache and a database, it's cache-aside:
+   * the database only receives cache misses, and cache errors fall back to the database instead of failing the request.
    */
   private assignCallProbabilities(node: RuntimeNode): void {
     if (node.spec.routing === 'cache') {
@@ -879,7 +879,7 @@ export class SimulationEngine {
     }
   }
 
-  /** Queue, pub/sub, event stream: producer chỉ chờ tới lúc publish xong; consumer kéo message theo sức của mình */
+  /** Queue, pub/sub, event stream: producers only wait until publish completes; consumers pull messages at their own pace */
   private processMessaging(node: RuntimeNode, lambda: number): void {
     const spec = node.spec;
     const p = node.input.params;
@@ -922,7 +922,7 @@ export class SimulationEngine {
           }
           continue;
         }
-        // Mỗi consumer của event stream đọc toàn bộ luồng theo tốc độ riêng
+        // Each event stream consumer reads the whole stream at its own rate
         edge.lag += accepted;
         const rate = edge.to.down ? 0 : Math.min(edge.lag / TICK_SECONDS, consumerCapacity(edge));
         edge.lag -= rate * TICK_SECONDS;
@@ -954,7 +954,7 @@ export class SimulationEngine {
     node.ownMs = spec.serviceMs + (faults?.addedLatencyMs ?? 0);
   }
 
-  // ---------- Độ trễ và lỗi đầu-cuối ----------
+  // ---------- End-to-end latency and errors ----------
 
   private computeTotals(node: RuntimeNode): void {
     if (node.down) {
@@ -966,7 +966,7 @@ export class SimulationEngine {
     const own = node.ownMs;
     const e = node.errorFraction;
     const routing = node.spec.routing;
-    // Tỉ lệ ra/vào của riêng node; < 1 khi hàng đợi đang dài ra, > 1 khi đang xả tồn đọng
+    // The node's own out/in ratio; < 1 while the queue grows, > 1 while draining the backlog
     const ownDone = node.lambda > 1e-9 ? Math.min(5, node.okRate / node.lambda) : 1 - e;
     let latency = own;
     let error = e;
@@ -1006,7 +1006,7 @@ export class SimulationEngine {
     node.downstreamMs = Math.max(0, node.totalMs - own);
   }
 
-  // ---------- Lấy mẫu để tính percentile ----------
+  // ---------- Sampling for percentiles ----------
 
   private collectSamples(t: number): void {
     let totalRate = 0;
@@ -1043,7 +1043,7 @@ export class SimulationEngine {
   }
 
   private sampleService(serviceMs: number): number {
-    // Trung bình đúng bằng serviceMs, có đuôi dài như thực tế
+    // Mean equals serviceMs exactly, with a realistic long tail
     return serviceMs > 0 ? serviceMs * (0.5 + exponential(this.rng, 0.5)) : 0;
   }
 
@@ -1093,7 +1093,7 @@ export class SimulationEngine {
     return latency;
   }
 
-  // ---------- Làm mượt và thống kê ----------
+  // ---------- Smoothing and statistics ----------
 
   private smoothAll(): void {
     const a = SMOOTH_ALPHA;
@@ -1109,7 +1109,7 @@ export class SimulationEngine {
     }
     for (const edge of this.edges) {
       edge.smoothRps += a * (edge.flow - edge.smoothRps);
-      // Response quay về = request đi xuống × phần hoàn tất thành công ở phía sau
+      // Returning responses = downstream requests × fraction completed successfully downstream
       const response = edge.from.isMessaging ? 0 : edge.flow * Math.min(1, Math.max(0, 1 - edge.to.totalErr));
       edge.smoothResponseRps += a * (response - edge.smoothResponseRps);
     }
@@ -1134,7 +1134,7 @@ export class SimulationEngine {
     g.inFlight += a * (inFlight - g.inFlight);
   }
 
-  /** Báo khi node bắt đầu từ chối request và khi hết hẳn (có độ trễ để không báo liên tục) */
+  /** Report when a node starts rejecting requests and when it fully stops (with a delay to avoid repeated reports) */
   private detectOverload(t: number): void {
     for (const node of this.order) {
       if (node.isSource || node.down) continue;
@@ -1179,7 +1179,7 @@ export class SimulationEngine {
     const average = latencies.length > 0 ? latencies.reduce((sum, value) => sum + value, 0) / latencies.length : null;
 
     return {
-      // Request hoàn tất trong hạn timeout; không tính request còn đang chờ trong hàng đợi
+      // Requests completed within the timeout; excludes requests still waiting in queues
       throughput: Math.max(0, g.completed) * (1 - timeoutFraction),
       offered: g.offered,
       errorRate,

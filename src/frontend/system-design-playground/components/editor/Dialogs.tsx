@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
-/** Hộp thoại nền mờ; Esc hoặc bấm nền để đóng */
+/** Dialog with dimmed backdrop; press Esc or click the backdrop to close */
 export const Modal: React.FC<{
   title: string;
   subtitle?: string;
@@ -70,7 +70,7 @@ export const Field: React.FC<{ label: string; hint?: string; children: React.Rea
   </label>
 );
 
-/** Đặt tên và lưu sơ đồ mới lên server */
+/** Name and save a new diagram to the server */
 export const SaveDiagramDialog: React.FC<{
   defaultName: string;
   onClose: () => void;
@@ -129,7 +129,7 @@ export const SaveDiagramDialog: React.FC<{
   );
 };
 
-/** Chụp nhanh nội dung hiện tại thành một phiên bản */
+/** Snapshot the current content as a version */
 export const SaveVersionDialog: React.FC<{
   onClose: () => void;
   onSave: (versionTag: string, name: string, changeLog: string) => Promise<void>;

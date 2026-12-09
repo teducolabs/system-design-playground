@@ -1,12 +1,12 @@
 <Project>
   <!--
-    Quản lý version package tập trung (Central Package Management).
-    csproj chỉ ghi <PackageReference Include="..." /> không kèm Version.
-    Package Microsoft giữ ở dòng 10.0.x vì project target net10.0 (bản 11.x yêu cầu net11.0).
+    Centralized package version management (Central Package Management).
+    csproj files only declare <PackageReference Include="..." /> without a Version.
+    Microsoft packages stay on 10.0.x because the projects target net10.0 (11.x requires net11.0).
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <!-- Version khai báo ở đây cũng áp cho gói gián tiếp, để vá lỗ hổng mà không cần tham chiếu trực tiếp -->
+    <!-- Versions declared here also apply to transitive packages, so vulnerabilities can be patched without a direct reference -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <MicrosoftExtensionsVersion>10.0.16</MicrosoftExtensionsVersion>
   </PropertyGroup>

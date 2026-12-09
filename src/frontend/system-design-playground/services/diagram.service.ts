@@ -6,7 +6,7 @@ import type { DiagramDto, CreateDiagramDto, UpdateDiagramDto } from './types/dia
  */
 export const diagramApi = {
   /**
-   * Lấy tất cả diagrams
+   * Get all diagrams
    */
   getAll: async (userId?: string, search?: string): Promise<DiagramDto[]> => {
     const params = new URLSearchParams();
@@ -18,14 +18,14 @@ export const diagramApi = {
   },
 
   /**
-   * Lấy diagram theo ID
+   * Get a diagram by ID
    */
   getById: async (id: string): Promise<DiagramDto> => {
     return fetchAPI<DiagramDto>(`/api/diagrams/${id}`);
   },
 
   /**
-   * Tạo diagram mới
+   * Create a new diagram
    */
   create: async (data: CreateDiagramDto): Promise<DiagramDto> => {
     return fetchAPI<DiagramDto>('/api/diagrams', {
@@ -35,7 +35,7 @@ export const diagramApi = {
   },
 
   /**
-   * Cập nhật diagram
+   * Update a diagram
    */
   update: async (id: string, data: UpdateDiagramDto): Promise<DiagramDto> => {
     return fetchAPI<DiagramDto>(`/api/diagrams/${id}`, {
@@ -45,7 +45,7 @@ export const diagramApi = {
   },
 
   /**
-   * Xóa diagram (soft delete)
+   * Delete a diagram (soft delete)
    */
   delete: async (id: string): Promise<void> => {
     return fetchAPI<void>(`/api/diagrams/${id}`, {

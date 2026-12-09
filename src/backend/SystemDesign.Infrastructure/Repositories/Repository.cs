@@ -7,7 +7,7 @@ namespace SystemDesign.Infrastructure.Repositories;
 
 /// <summary>
 /// Generic Repository implementation
-/// Sử dụng Primary Constructor cho DI
+/// Uses a primary constructor for DI
 /// </summary>
 public sealed class Repository<T>(ApplicationDbContext context) : IRepository<T> 
     where T : BaseEntity

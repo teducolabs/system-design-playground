@@ -1,7 +1,7 @@
 // ============================================
-// Kiến trúc mẫu: sơ đồ dựng sẵn + kịch bản tải + sự cố theo thời gian + bài học.
-// Mỗi template được thiết kế để một vấn đề cụ thể lộ ra khi chạy, rồi gợi ý cách sửa.
-// Node tham chiếu catalog bằng componentId; tham số ghi đè được chọn để bài học xảy ra trong thời lượng.
+// Sample architectures: prebuilt diagram + load profile + timed incidents + lesson.
+// Each template is designed to surface a specific problem when run, then suggest a fix.
+// Nodes reference the catalog by componentId; overrides are chosen so the lesson plays out within the duration.
 // ============================================
 
 import type { LoadProfileId, ScriptedAction, ZoneId } from '../simulation/types';
@@ -29,13 +29,13 @@ export interface ArchitectureTemplate {
   id: string;
   title: string;
   tier: TemplateTier;
-  /** Một câu: kiến trúc gồm những gì */
+  /** One sentence: what the architecture consists of */
   description: string;
-  /** Điều gì sẽ xảy ra và nên quan sát chỗ nào */
+  /** What will happen and where to look */
   watch: string[];
-  /** Gợi ý chỉnh sửa để khắc phục, người dùng tự thử */
+  /** Suggested changes to fix it, for the user to try */
   tryNext: string[];
-  /** Thời lượng nên chạy để thấy hết bài học (giây mô phỏng) */
+  /** Recommended run duration to see the full lesson (simulated seconds) */
   durationSec: number;
   loadProfile: LoadProfileId;
   script?: ScriptedAction[];
@@ -43,7 +43,7 @@ export interface ArchitectureTemplate {
   edges: TemplateEdge[];
 }
 
-// Bố cục trái → phải
+// Left → right layout
 const col = (i: number) => i * 320;
 const row = (i: number) => i * 280;
 

@@ -1,8 +1,8 @@
 # System Design Playground - Backend API
 
-## 🏗️ Kiến trúc
+## 🏗️ Architecture
 
-Dự án tuân thủ **Clean Architecture** với các layers:
+The project follows **Clean Architecture** with these layers:
 
 ```
 SystemDesign.Api           # Presentation Layer (Minimal API)
@@ -13,7 +13,7 @@ SystemDesign.Application   # Application Layer
   ├── Features/            # CQRS Commands & Queries (MediatR)
   │   ├── Diagrams/        # Diagram Commands & Queries
   │   ├── Scenarios/       # Scenario Commands & Queries
-  │   └── AI/              # Phân tích kiến trúc bằng AI
+  │   └── AI/              # AI architecture analysis
   ├── Mappings/            # Entity to DTO mappings (Extensions)
   ├── DTOs/                # Data Transfer Objects
   ├── Services/            # PromptBuilder
@@ -29,37 +29,37 @@ SystemDesign.Infrastructure # Infrastructure Layer
   └── Repositories/        # Data access
 ```
 
-## 🚀 Công nghệ sử dụng
+## 🚀 Tech Stack
 
-- **.NET 10** (C# 14) với Primary Constructors
-- **Minimal API** (không dùng Controllers)
+- **.NET 10** (C# 14) with Primary Constructors
+- **Minimal API** (no Controllers)
 - **MediatR** - CQRS pattern
 - **Entity Framework Core** - ORM
-- **PostgreSQL** - Database (nội dung sơ đồ lưu dạng jsonb)
+- **PostgreSQL** - Database (diagram content stored as jsonb)
 - **Scalar** - OpenAPI documentation UI
 - **Result Pattern** - Error handling
 
-## 📦 Thực thể chính
+## 📦 Main Entities
 
 ### 1. Diagrams
-Sơ đồ đang làm việc. Nội dung (`JsonData`, jsonb) là sơ đồ schema v2 – xem [DATA_STRUCTURE.md](../../docs/DATA_STRUCTURE.md).
+The working diagram. The content (`JsonData`, jsonb) is a schema v2 diagram – see [DATA_STRUCTURE.md](../../docs/DATA_STRUCTURE.md).
 
 ### 2. Scenarios
-Phiên bản chụp nhanh của sơ đồ (`VersionTag`, `ChangeLog`, `ContentJson` jsonb) để khôi phục và so sánh.
+Snapshot versions of the diagram (`VersionTag`, `ChangeLog`, `ContentJson` jsonb) for restoring and comparing.
 
-Mô phỏng, số liệu và so sánh chạy ở frontend (Web Worker) nên backend không còn thực thể `Run`
-hay các endpoint simulation/metrics/comparison.
+Simulation, metrics, and comparison run in the frontend (Web Worker), so the backend no longer has a `Run` entity
+or simulation/metrics/comparison endpoints.
 
-## 🛠️ Setup & Chạy project
+## 🛠️ Setup & Running the Project
 
-### 1. Cài đặt dependencies
+### 1. Install dependencies
 ```bash
 cd src/backend
 dotnet restore
 ```
 
-### 2. Cấu hình Database
-Sửa connection string trong `appsettings.Development.json`:
+### 2. Configure the Database
+Edit the connection string in `appsettings.Development.json`:
 ```json
 {
   "ConnectionStrings": {
@@ -68,59 +68,59 @@ Sửa connection string trong `appsettings.Development.json`:
 }
 ```
 
-### 3. Tạo database migrations
-Repo không kèm migration (đã đổi sang PostgreSQL và bỏ bảng `Runs`), cần tạo migration đầu tiên:
+### 3. Create database migrations
+The repo ships without migrations (it switched to PostgreSQL and dropped the `Runs` table), so create the initial migration:
 ```bash
 cd src/backend/SystemDesign.Infrastructure
 
-# Tạo migration
+# Create migration
 dotnet ef migrations add InitialPostgres --startup-project ../SystemDesign.Api --output-dir Persistence/Migrations
 
 # Apply migration
 dotnet ef database update
 ```
 
-📖 **Chi tiết về migrations**: Xem [SystemDesign.Infrastructure/MIGRATIONS.md](SystemDesign.Infrastructure/MIGRATIONS.md)
+📖 **Migration details**: See [SystemDesign.Infrastructure/MIGRATIONS.md](SystemDesign.Infrastructure/MIGRATIONS.md)
 
-### 4. Chạy API
+### 4. Run the API
 ```bash
 cd src/backend/SystemDesign.Api
 dotnet run
 ```
 
-API sẽ chạy tại: `https://localhost:7000` hoặc `http://localhost:5000`
+The API runs at: `https://localhost:7000` or `http://localhost:5000`
 
-### 5. Xem API Documentation
+### 5. View the API Documentation
 - **Scalar UI**: http://localhost:5000/scalar/v1
 - **OpenAPI JSON**: http://localhost:5000/openapi/v1.json
 
 ## 📖 API Endpoints
 
 ### Diagrams
-- `GET /api/diagrams` - Lấy tất cả diagrams
-- `GET /api/diagrams?userId={id}` - Filter theo user
-- `GET /api/diagrams?search={keyword}` - Search theo tên
-- `POST /api/diagrams` - Tạo diagram mới
-- `GET /api/diagrams/{id}` - Lấy diagram theo ID
-- `PUT /api/diagrams/{id}` - Cập nhật diagram
-- `DELETE /api/diagrams/{id}` - Xóa diagram (soft delete)
+- `GET /api/diagrams` - Get all diagrams
+- `GET /api/diagrams?userId={id}` - Filter by user
+- `GET /api/diagrams?search={keyword}` - Search by name
+- `POST /api/diagrams` - Create a new diagram
+- `GET /api/diagrams/{id}` - Get a diagram by ID
+- `PUT /api/diagrams/{id}` - Update a diagram
+- `DELETE /api/diagrams/{id}` - Delete a diagram (soft delete)
 
 ### Scenarios
-- `POST /api/diagrams/{diagramId}/scenarios` - Tạo scenario mới
-- `GET /api/diagrams/{diagramId}/scenarios` - Lấy scenarios của diagram
-- `GET /api/scenarios/{id}` - Lấy scenario theo ID
-- `PUT /api/scenarios/{id}` - Cập nhật scenario
+- `POST /api/diagrams/{diagramId}/scenarios` - Create a new scenario
+- `GET /api/diagrams/{diagramId}/scenarios` - Get a diagram's scenarios
+- `GET /api/scenarios/{id}` - Get a scenario by ID
+- `PUT /api/scenarios/{id}` - Update a scenario
 
 ### AI
-- `POST /api/ai/analyze-architecture`, `suggest-performance`, `detect-security-issues`, `compare-patterns` – body là sơ đồ schema v2
+- `POST /api/ai/analyze-architecture`, `suggest-performance`, `detect-security-issues`, `compare-patterns` – body is a schema v2 diagram
 - `POST /api/ai/generate-documentation`, `estimate-cost` – body `{ diagramData, ... }`
 
-Chi tiết xem: [API_DOCUMENTATION.md](../../docs/API_DOCUMENTATION.md)
+Details: [API_DOCUMENTATION.md](../../docs/API_DOCUMENTATION.md)
 
-## 🎯 Ví dụ sử dụng
+## 🎯 Usage Example
 
 ```bash
-TOKEN=...   # lấy từ POST /api/auth/login
+TOKEN=...   # obtained from POST /api/auth/login
 
 curl -X POST http://localhost:5000/api/diagrams \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -132,12 +132,12 @@ curl -X POST http://localhost:5000/api/diagrams \
 
 ## 🏛️ Design Patterns
 
-### 1. CQRS với MediatR
+### 1. CQRS with MediatR
 ```csharp
 // Command
 public record SaveScenarioCommand(...) : IRequest<Result<ScenarioDto>>;
 
-// Handler với Primary Constructor
+// Handler with Primary Constructor
 public sealed class SaveScenarioHandler(IRepository<Scenario> repo) 
     : IRequestHandler<SaveScenarioCommand, Result<ScenarioDto>>
 {
@@ -150,7 +150,7 @@ public sealed class SaveScenarioHandler(IRepository<Scenario> repo)
 }
 ```
 
-### 2. Centralized Mapping với Extensions
+### 2. Centralized Mapping with Extensions
 ```csharp
 // Mappings/ScenarioMappings.cs
 public static class ScenarioMappings
@@ -165,13 +165,13 @@ return Result<ScenarioDto>.Success(scenario.ToDto());
 return Result<IEnumerable<ScenarioDto>>.Success(scenarios.ToDto());
 ```
 
-### 3. Result Pattern (thay vì Exceptions)
+### 3. Result Pattern (instead of Exceptions)
 ```csharp
 public async Task<Result<DiagramDto>> GetByIdAsync(Guid id)
 {
     var diagram = await repository.GetByIdAsync(id);
     if (diagram == null)
-        return Result<DiagramDto>.Failure("Không tìm thấy diagram");
+        return Result<DiagramDto>.Failure("Diagram not found");
     
     return Result<DiagramDto>.Success(MapToDto(diagram));
 }
@@ -195,14 +195,14 @@ dotnet test
 
 ## 📝 Standards
 
-- ✅ Primary Constructors cho DI
-- ✅ Minimal API (không Controllers)
-- ✅ Result Pattern (không throw exceptions)
-- ✅ CQRS với MediatR
+- ✅ Primary Constructors for DI
+- ✅ Minimal API (no Controllers)
+- ✅ Result Pattern (no thrown exceptions)
+- ✅ CQRS with MediatR
 - ✅ Clean Architecture
 - ✅ Async/await everywhere
 - ✅ CancellationToken support
 
 ## 🤝 Contributing
 
-Xem [copilot-instructions.md](../../.github/copilot-instructions.md) để biết coding standards.
+See [copilot-instructions.md](../../.github/copilot-instructions.md) for coding standards.

@@ -6,9 +6,9 @@ import { useDiagramStore } from './useDiagramStore';
 import { useLiveSimStore } from './useLiveSimStore';
 
 /**
- * Tài liệu đang mở trong editor: sơ đồ đã lưu trên API (có id) hoặc bản nháp cục bộ (không id).
- * Bản nháp tự lưu vào localStorage; sơ đồ có id chỉ lưu khi bấm Save.
- * "Chưa lưu" = revision của useDiagramStore khác savedRevision.
+ * Document open in the editor: a diagram saved via the API (has an id) or a local draft (no id).
+ * Drafts autosave to localStorage; diagrams with an id are saved only when Save is clicked.
+ * "Unsaved" = useDiagramStore's revision differs from savedRevision.
  */
 
 export const SCRATCH_STORAGE_KEY = 'sdp.scratch.v2';
@@ -19,23 +19,23 @@ interface DocumentState {
   name: string;
   description: string;
   savedRevision: number;
-  /** Tên/mô tả đã đổi nhưng chưa lưu */
+  /** Name/description changed but not yet saved */
   metaDirty: boolean;
   loading: boolean;
   saving: boolean;
   loadError: string | null;
 
-  /** Mở bản nháp cục bộ (hoặc sơ đồ khởi đầu nếu chưa có) */
+  /** Open the local draft (or the starter diagram if there is none) */
   openScratch: () => void;
-  /** Bắt đầu bản nháp mới từ sơ đồ khởi đầu (ghi đè bản nháp cũ) */
+  /** Start a new draft from the starter diagram (overwrites the old draft) */
   openNew: () => void;
   openFromApi: (id: string) => Promise<void>;
-  /** Lưu đè sơ đồ đã có id; trả false nếu chưa có id (cần đặt tên trước) */
+  /** Overwrite a diagram that has an id; returns false if there is no id yet (needs a name first) */
   save: () => Promise<boolean>;
-  /** Tạo sơ đồ mới trên API từ nội dung hiện tại, trả về id */
+  /** Create a new diagram via the API from the current content; returns the id */
   create: (name: string, description: string) => Promise<string>;
   saveVersion: (versionTag: string, name: string, changeLog: string) => Promise<void>;
-  /** Thay nội dung hiện tại bằng một phiên bản cũ (chưa lưu cho tới khi bấm Save) */
+  /** Replace the current content with an older version (unsaved until Save is clicked) */
   restore: (diagram: Diagram) => void;
   rename: (name: string) => void;
 }
@@ -88,7 +88,7 @@ export const useDocumentStore = create<DocumentState>()((set, get) => {
       try {
         localStorage.setItem(SCRATCH_STORAGE_KEY, JSON.stringify(starterDiagram()));
       } catch {
-        // bỏ qua: openScratch sẽ rơi về sơ đồ khởi đầu
+        // ignore: openScratch falls back to the starter diagram
       }
       useLiveSimStore.getState().dismissTemplate();
       get().openScratch();
@@ -148,7 +148,7 @@ export const useDocumentStore = create<DocumentState>()((set, get) => {
   };
 });
 
-/** Có thay đổi chưa lưu không */
+/** Whether there are unsaved changes */
 export const useIsDirty = () => {
   const revision = useDiagramStore((s) => s.revision);
   const saved = useDocumentStore((s) => s.savedRevision);
@@ -157,8 +157,8 @@ export const useIsDirty = () => {
 };
 
 /**
- * Tự lưu bản nháp (sơ đồ chưa có id) vào localStorage sau mỗi thay đổi, trễ 500 ms.
- * Gọi một lần ở trang editor; trả về hàm huỷ đăng ký.
+ * Autosave the draft (diagram without an id) to localStorage after each change, debounced 500 ms.
+ * Call once on the editor page; returns an unsubscribe function.
  */
 export function startScratchAutosave(): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -169,7 +169,7 @@ export function startScratchAutosave(): () => void {
       try {
         localStorage.setItem(SCRATCH_STORAGE_KEY, serialize());
       } catch {
-        // localStorage đầy hoặc bị chặn: bỏ qua, bản nháp chỉ là tiện ích
+        // localStorage full or blocked: ignore, the draft is only a convenience
       }
     }, 500);
   });

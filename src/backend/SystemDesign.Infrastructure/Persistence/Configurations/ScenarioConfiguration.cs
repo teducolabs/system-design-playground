@@ -5,7 +5,7 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Configuration cho Scenario entity
+/// Configuration for Scenario entity
 /// </summary>
 public sealed class ScenarioConfiguration : IEntityTypeConfiguration<Scenario>
 {

@@ -4,15 +4,15 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace SystemDesign.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Base configuration class cho tất cả entities
-/// Có thể override để thêm các cấu hình chung
+/// Base configuration class for all entities
+/// Can be overridden to add shared configuration
 /// </summary>
 public abstract class BaseEntityConfiguration<TEntity> : IEntityTypeConfiguration<TEntity>
     where TEntity : class
 {
     public virtual void Configure(EntityTypeBuilder<TEntity> builder)
     {
-        // Các cấu hình chung cho tất cả entities có thể được thêm vào đây
-        // Ví dụ: Auditable fields, Soft delete, etc.
+        // Shared configuration for all entities can be added here
+        // E.g. auditable fields, soft delete, etc.
     }
 }

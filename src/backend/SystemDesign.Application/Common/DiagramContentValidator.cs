@@ -4,14 +4,14 @@ using SystemDesign.Domain.Models;
 namespace SystemDesign.Application.Common;
 
 /// <summary>
-/// Kiểm tra JSON sơ đồ trước khi lưu (Diagram.JsonData, Scenario.ContentJson):
-/// đúng schema v2, kind hợp lệ, id node không trùng, cạnh trỏ tới node có thật.
+/// Validates diagram JSON before saving (Diagram.JsonData, Scenario.ContentJson):
+/// schema v2, valid kinds, unique node ids, edges pointing to existing nodes.
 /// </summary>
 public static class DiagramContentValidator
 {
     public const int MaxNodes = 500;
 
-    /// <summary>Trả về null nếu hợp lệ, ngược lại là thông báo lỗi</summary>
+    /// <summary>Returns null if valid, otherwise an error message</summary>
     public static string? Validate(string json)
     {
         DiagramContent? diagram;
@@ -21,33 +21,33 @@ public static class DiagramContentValidator
         }
         catch (JsonException ex)
         {
-            return $"Nội dung sơ đồ không hợp lệ: {ex.Message}";
+            return $"Invalid diagram content: {ex.Message}";
         }
 
         if (diagram is null)
-            return "Nội dung sơ đồ trống";
+            return "Diagram content is empty";
         if (diagram.SchemaVersion != DiagramContent.CurrentSchemaVersion)
-            return $"schemaVersion phải là {DiagramContent.CurrentSchemaVersion}";
+            return $"schemaVersion must be {DiagramContent.CurrentSchemaVersion}";
         if (diagram.Nodes is null || diagram.Edges is null)
-            return "Sơ đồ phải có nodes và edges";
+            return "Diagram must have nodes and edges";
         if (diagram.Nodes.Count > MaxNodes)
-            return $"Sơ đồ tối đa {MaxNodes} thành phần";
+            return $"Diagram can have at most {MaxNodes} components";
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var node in diagram.Nodes)
         {
             if (string.IsNullOrWhiteSpace(node.Id) || !ids.Add(node.Id))
-                return $"Id node trống hoặc bị trùng: '{node.Id}'";
+                return $"Node id is empty or duplicated: '{node.Id}'";
             if (node.Params is null)
-                return $"Node '{node.Id}' thiếu params";
+                return $"Node '{node.Id}' is missing params";
             if (node.Params.Values.Any(v => double.IsNaN(v) || double.IsInfinity(v)))
-                return $"Node '{node.Id}' có tham số không phải số hữu hạn";
+                return $"Node '{node.Id}' has a parameter that is not a finite number";
         }
 
         foreach (var edge in diagram.Edges)
         {
             if (!ids.Contains(edge.Source) || !ids.Contains(edge.Target))
-                return $"Kết nối '{edge.Id}' trỏ tới node không tồn tại";
+                return $"Connection '{edge.Id}' points to a node that does not exist";
         }
 
         return null;

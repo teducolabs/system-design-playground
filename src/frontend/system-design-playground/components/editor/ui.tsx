@@ -3,7 +3,7 @@ import type { KindRole } from '../../catalog';
 import { getKind, type ComponentKindId } from '../../catalog';
 import { getIcon } from '../../catalog/iconRegistry';
 
-/** Khung nổi trắng bo tròn dùng cho mọi panel trên canvas */
+/** Rounded white floating frame used for all panels on the canvas */
 export const FloatingPanel: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className = '', ...props }) => (
   <div className={`bg-surface/95 backdrop-blur border border-border rounded-2xl shadow-float ${className}`} {...props} />
 );
@@ -33,7 +33,7 @@ export const Kbd: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <kbd className="px-1.5 py-0.5 rounded border border-border bg-gray-50 text-[10px] font-mono text-muted">{children}</kbd>
 );
 
-/** Màu ô icon theo vai trò của kind (nguồn tải, router, compute, dữ liệu, messaging, bên ngoài) */
+/** Icon tile color by kind role (load source, router, compute, data, messaging, external) */
 const ROLE_TILE: Record<KindRole, string> = {
   source: 'bg-violet-50 text-violet-600 border-violet-100',
   router: 'bg-amber-50 text-amber-600 border-amber-100',
@@ -71,7 +71,7 @@ export const KindIcon: React.FC<{ kind: ComponentKindId; icon?: string; size?: '
   );
 };
 
-/** Popover gắn dưới/trên một nút; đóng khi bấm ra ngoài hoặc Esc */
+/** Popover anchored below/above a button; closes on outside click or Esc */
 export const Popover: React.FC<{
   onClose: () => void;
   placement?: 'down' | 'up';

@@ -6,12 +6,12 @@ using Microsoft.IdentityModel.Tokens;
 namespace SystemDesign.Api.Auth;
 
 /// <summary>
-/// Service để tạo và validate JWT tokens
+/// Service to create and validate JWT tokens
 /// </summary>
 public class JwtTokenService(IConfiguration configuration)
 {
     /// <summary>
-    /// Generate JWT token cho user
+    /// Generate a JWT token for a user
     /// </summary>
     public string GenerateToken(string userId, string email, IEnumerable<string>? roles = null)
     {
@@ -29,7 +29,7 @@ public class JwtTokenService(IConfiguration configuration)
             new(JwtRegisteredClaimNames.Iat, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
         };
 
-        // Thêm roles vào claims
+        // Add roles to claims
         if (roles != null)
         {
             claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
@@ -50,7 +50,7 @@ public class JwtTokenService(IConfiguration configuration)
     }
 
     /// <summary>
-    /// Validate JWT token (trả về claims nếu valid)
+    /// Validate a JWT token (returns claims if valid)
     /// </summary>
     public ClaimsPrincipal? ValidateToken(string token)
     {
@@ -85,7 +85,7 @@ public class JwtTokenService(IConfiguration configuration)
     }
 
     /// <summary>
-    /// Extract User ID từ token
+    /// Extract the user ID from a token
     /// </summary>
     public string? GetUserIdFromToken(string token)
     {

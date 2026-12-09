@@ -7,7 +7,7 @@ import type { EdgeData } from '../../diagram/model';
 const REQUEST = '#818cf8';
 const RESPONSE = '#34d399';
 const IDLE = '#cbd5e1';
-/** Độ cong của hai cung request/response */
+/** Curvature of the request/response arcs */
 const ARC = 26;
 
 interface Point {
@@ -15,7 +15,7 @@ interface Point {
   y: number;
 }
 
-/** Điểm trên đường cubic bezier tại t */
+/** Point on the cubic bezier curve at t */
 function bezierPoint(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
   const u = 1 - t;
   return {
@@ -35,7 +35,7 @@ function arc(from: Point, to: Point, lift: number) {
   };
 }
 
-/** Các chấm chạy dọc đường; nhanh hơn khi lưu lượng lớn */
+/** Dots moving along the path; faster with higher traffic */
 const Particles: React.FC<{ path: string; color: string; rps: number }> = ({ path, color, rps }) => {
   const duration = Math.min(2.6, Math.max(0.7, 2.6 - Math.log10(Math.max(rps, 1)) * 0.6));
   const count = rps >= 50 ? 4 : rps >= 5 ? 3 : 2;
@@ -61,8 +61,8 @@ const Pill: React.FC<{ at: Point; color: string; text: string }> = ({ at, color,
 );
 
 /**
- * Kết nối giữa hai node: cung trên là request đi, cung dưới là response về.
- * Khi mô phỏng, mỗi cung có chấm chạy và nhãn req/s; kết nối bất đồng bộ (từ queue/topic) chỉ có chiều đi, nét đứt.
+ * Connection between two nodes: the upper arc is the outgoing request, the lower arc is the returning response.
+ * During simulation each arc has moving dots and a req/s label; async connections (from a queue/topic) are one-way and dashed.
  */
 export const FlowEdge = memo(({ id, sourceX, sourceY, targetX, targetY, selected, markerEnd }: EdgeProps<EdgeData>) => {
   const live = useLiveSimStore((s) => s.snapshot?.edges[id] ?? null);

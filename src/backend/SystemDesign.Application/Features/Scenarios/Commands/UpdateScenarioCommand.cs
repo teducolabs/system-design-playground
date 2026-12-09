@@ -8,7 +8,7 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Scenarios.Commands;
 
 /// <summary>
-/// Command để cập nhật một scenario
+/// Command to update a scenario
 /// </summary>
 public sealed record UpdateScenarioCommand(
     Guid Id,
@@ -18,7 +18,7 @@ public sealed record UpdateScenarioCommand(
 ) : IRequest<Result<ScenarioDto>>;
 
 /// <summary>
-/// Handler xử lý UpdateScenarioCommand
+/// Handler for UpdateScenarioCommand
 /// </summary>
 public sealed class UpdateScenarioHandler(IRepository<Scenario> repository) 
     : IRequestHandler<UpdateScenarioCommand, Result<ScenarioDto>>
@@ -32,7 +32,7 @@ public sealed class UpdateScenarioHandler(IRepository<Scenario> repository)
         {
             var scenario = await repository.GetByIdAsync(request.Id, cancellationToken);
             if (scenario == null || scenario.IsDeleted)
-                return Result<ScenarioDto>.Failure("Scenario không tồn tại");
+                return Result<ScenarioDto>.Failure("Scenario not found");
 
             scenario.Name = request.Name;
             scenario.ContentJson = request.ContentJson;
@@ -46,7 +46,7 @@ public sealed class UpdateScenarioHandler(IRepository<Scenario> repository)
         }
         catch (Exception ex)
         {
-            return Result<ScenarioDto>.Failure($"Lỗi khi cập nhật scenario: {ex.Message}");
+            return Result<ScenarioDto>.Failure($"Error updating scenario: {ex.Message}");
         }
     }
 }

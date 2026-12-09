@@ -1,4 +1,4 @@
-/** Định dạng số liệu mô phỏng cho hiển thị */
+/** Format simulation metrics for display */
 
 export function formatRate(rps: number | null | undefined): string {
   if (rps === null || rps === undefined || !Number.isFinite(rps)) return '—';

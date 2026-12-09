@@ -4,12 +4,12 @@ using System.Text.Json.Serialization;
 namespace SystemDesign.Domain.Configuration;
 
 /// <summary>
-/// JSON Serialization Options cho toàn project - dùng camelCase
+/// Project-wide JSON serialization options - uses camelCase
 /// </summary>
 public static class JsonConfig
 {
     /// <summary>
-    /// Default options với camelCase naming policy
+    /// Default options with camelCase naming policy
     /// </summary>
     public static JsonSerializerOptions DefaultOptions => new()
     {
@@ -23,7 +23,7 @@ public static class JsonConfig
     };
     
     /// <summary>
-    /// Compact options - không indent
+    /// Compact options - no indentation
     /// </summary>
     public static JsonSerializerOptions CompactOptions => new()
     {

@@ -10,7 +10,7 @@ import { Modal, PrimaryButton, SecondaryButton } from './Dialogs';
 const formatDate = (value: string) =>
   new Date(value).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-/** Danh sách phiên bản: khôi phục vào canvas hoặc chọn hai bản để so sánh */
+/** Version list: restore to the canvas or pick two versions to compare */
 export const VersionHistoryDialog: React.FC<{ diagramId: string; onClose: () => void }> = ({ diagramId, onClose }) => {
   const navigate = useNavigate();
   const restore = useDocumentStore((s) => s.restore);
@@ -40,7 +40,7 @@ export const VersionHistoryDialog: React.FC<{ diagramId: string; onClose: () => 
   };
 
   const handleCompare = () => {
-    // Bản cũ hơn đứng trước để diff đọc theo chiều thời gian
+    // Older version first so the diff reads chronologically
     const [a, b] = [...selected].sort((x, y) => {
       const tx = versions?.find((v) => v.id === x)?.createdAt ?? '';
       const ty = versions?.find((v) => v.id === y)?.createdAt ?? '';

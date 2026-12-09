@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 namespace SystemDesign.Api.Auth.Requirements;
 
 /// <summary>
-/// Requirement để kiểm tra user có phải Owner của resource không
+/// Requirement that checks whether the user is the Owner of the resource
 /// </summary>
 public class OwnerRequirement : IAuthorizationRequirement
 {

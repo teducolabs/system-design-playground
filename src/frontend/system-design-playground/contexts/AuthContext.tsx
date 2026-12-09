@@ -17,7 +17,7 @@ interface AuthProviderProps {
 }
 
 /**
- * Auth Provider - Quản lý trạng thái authentication cho toàn bộ app
+ * Auth Provider - manages authentication state for the whole app
  */
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<UserInfo | null>(null);
@@ -29,7 +29,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, []);
 
   /**
-   * Kiểm tra xem user có đang authenticated không
+   * Checks whether the user is authenticated
    */
   const checkAuth = async () => {
     setIsLoading(true);
@@ -41,7 +41,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
 
     try {
-      // Verify token với backend
+      // Verify token with the backend
       const userInfo = await authService.getCurrentUser();
       
       if (userInfo) {
@@ -114,7 +114,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 };
 
 /**
- * Custom hook để sử dụng Auth Context
+ * Custom hook for using the Auth Context
  */
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);

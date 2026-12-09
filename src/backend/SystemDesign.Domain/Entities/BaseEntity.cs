@@ -1,7 +1,7 @@
 namespace SystemDesign.Domain.Entities;
 
 /// <summary>
-/// Base entity cho tất cả các entities trong hệ thống
+/// Base entity for all entities in the system
 /// </summary>
 public abstract class BaseEntity
 {

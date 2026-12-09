@@ -6,12 +6,12 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Diagrams.Commands;
 
 /// <summary>
-/// Command để xóa diagram (soft delete)
+/// Command to delete a diagram (soft delete)
 /// </summary>
 public sealed record DeleteDiagramCommand(Guid Id) : IRequest<Result>;
 
 /// <summary>
-/// Handler xử lý DeleteDiagramCommand
+/// Handler for DeleteDiagramCommand
 /// </summary>
 public sealed class DeleteDiagramHandler(IRepository<Diagram> repository) 
     : IRequestHandler<DeleteDiagramCommand, Result>
@@ -23,7 +23,7 @@ public sealed class DeleteDiagramHandler(IRepository<Diagram> repository)
             var diagram = await repository.GetByIdAsync(request.Id, cancellationToken);
             
             if (diagram == null || diagram.IsDeleted)
-                return Result.Failure("Không tìm thấy diagram");
+                return Result.Failure("Diagram not found");
 
             // Soft delete
             diagram.IsDeleted = true;
@@ -36,7 +36,7 @@ public sealed class DeleteDiagramHandler(IRepository<Diagram> repository)
         }
         catch (Exception ex)
         {
-            return Result.Failure($"Lỗi khi xóa diagram: {ex.Message}");
+            return Result.Failure($"Error deleting diagram: {ex.Message}");
         }
     }
 }

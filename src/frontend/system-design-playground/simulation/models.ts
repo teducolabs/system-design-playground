@@ -1,72 +1,72 @@
 // ============================================
-// Mô hình hành vi cho từng kind.
-// Mỗi tick, engine hỏi model "node này xử lý được bao nhiêu và theo cách nào" (NodeSpec),
-// rồi tự áp dụng hàng đợi, giới hạn và định tuyến. Tham số đầu vào là params của node.
+// Behavior models for each kind.
+// Each tick, the engine asks the model "how much can this node handle, and how" (NodeSpec),
+// then applies queueing, limits and routing itself. The input is the node's params.
 // ============================================
 
 import type { ComponentKindId, ParamValues } from '../catalog/types';
 
 /**
- * Cách node xử lý phần tải vượt khả năng:
- * - infinite: không có giới hạn (router, CDN)
- * - throttle: từ chối ngay phần vượt (rate limit, throttling)
- * - queue: xếp hàng tới queueCap, vượt nữa thì rơi
+ * How a node handles load beyond its capacity:
+ * - infinite: no limit (router, CDN)
+ * - throttle: immediately reject the excess (rate limit, throttling)
+ * - queue: queue up to queueCap, drop anything beyond
  */
 export type CapacityMode = 'infinite' | 'throttle' | 'queue';
 
 /**
- * Cách node chuyển request xuống các node phía sau:
- * - split: chọn một node con theo trọng số (load balancer, gateway, DNS, traffic source)
- * - callAll: gọi lần lượt mọi node con (server gọi DB, cache, queue)
- * - cache: chỉ request trượt cache mới đi xuống node con (read-through)
- * - cdn: như split nhưng chỉ cho phần trượt cache
- * - queue / fanout / stream: bất đồng bộ, consumer kéo message
- * - none: node lá
+ * How a node forwards requests to downstream nodes:
+ * - split: pick one child by weight (load balancer, gateway, DNS, traffic source)
+ * - callAll: call every child in turn (server calling DB, cache, queue)
+ * - cache: only cache misses go to the child (read-through)
+ * - cdn: like split but only for cache misses
+ * - queue / fanout / stream: asynchronous, consumers pull messages
+ * - none: leaf node
  */
 export type Routing = 'split' | 'callAll' | 'cache' | 'cdn' | 'queue' | 'fanout' | 'stream' | 'none';
 
 export interface NodeSpec {
   mode: CapacityMode;
-  /** Số request/giây xử lý được; Infinity nếu không giới hạn */
+  /** Requests/second it can process; Infinity if unlimited */
   mu: number;
-  /** Số luồng xử lý song song, dùng cho công thức thời gian chờ */
+  /** Number of parallel workers, used in the wait-time formula */
   servers: number;
-  /** Thời gian xử lý trung bình của bản thân node (ms) */
+  /** Mean processing time of the node itself (ms) */
   serviceMs: number;
-  /** Số request tối đa được chờ (mode = queue) */
+  /** Maximum number of waiting requests (mode = queue) */
   queueCap: number;
-  /** Số kết nối đồng thời tối đa; vượt thì từ chối */
+  /** Maximum concurrent connections; excess is rejected */
   connectionLimit: number;
-  /** Tỉ lệ lỗi nội tại */
+  /** Intrinsic error rate */
   failRate: number;
   routing: Routing;
-  /** Tỉ lệ trúng cache (routing cache/cdn) */
+  /** Cache hit ratio (routing cache/cdn) */
   hitRatio: number;
-  /** Độ trễ phụ xảy ra với xác suất extraProb (DNS lookup, cold start) */
+  /** Extra latency that occurs with probability extraProb (DNS lookup, cold start) */
   extraMs: number;
   extraProb: number;
   utilizationLabel: string;
-  /** Cảnh báo khi tài nguyên chính gần bão hoà */
+  /** Warning when the primary resource is near saturation */
   saturatedAlert: string;
-  /** Cảnh báo khi phải từ chối hoặc làm rơi request */
+  /** Warning when requests must be rejected or dropped */
   rejectAlert: string;
 }
 
-/** Trạng thái node mà model cần đọc (giá trị của tick trước) */
+/** Node state the model needs to read (values from the previous tick) */
 export interface ModelContext {
-  /** Độ trễ của phần phía sau node ở tick trước (ms) */
+  /** Downstream latency behind the node in the previous tick (ms) */
   downstreamMs: number;
-  /** Số instance đang chạy (server group) */
+  /** Number of running instances (server group) */
   instances: number;
-  /** Tổng số user của mọi traffic source - dùng cho DNS */
+  /** Total users across all traffic sources - used for DNS */
   totalUsers: number;
-  /** Tải đến ở tick trước (req/s) */
+  /** Incoming load in the previous tick (req/s) */
   lastLambda: number;
-  /** Tỉ lệ request gặp cold start ở tick này (serverless) */
+  /** Fraction of requests hitting a cold start in this tick (serverless) */
   coldFraction: number;
 }
 
-/** Giả định cố định: 80% truy vấn là đọc, 20% là ghi */
+/** Fixed assumption: 80% of queries are reads, 20% are writes */
 export const READ_FRACTION = 0.8;
 
 export const DATA_KINDS: ReadonlySet<ComponentKindId> = new Set<ComponentKindId>([
@@ -79,7 +79,7 @@ export const DATA_KINDS: ReadonlySet<ComponentKindId> = new Set<ComponentKindId>
 
 export const MESSAGING_KINDS: ReadonlySet<ComponentKindId> = new Set<ComponentKindId>(['queue', 'pubSub', 'eventStream']);
 
-/** Kind có mô hình bộ nhớ có thể gây crash do hết RAM */
+/** Kinds with a memory model that can crash from running out of RAM */
 export const MEMORY_KINDS: ReadonlySet<ComponentKindId> = new Set<ComponentKindId>(['server', 'serverGroup', 'worker']);
 
 function base(overrides: Partial<NodeSpec>): NodeSpec {
@@ -102,7 +102,7 @@ function base(overrides: Partial<NodeSpec>): NodeSpec {
   };
 }
 
-/** Số luồng tương đương cho node chỉ có giới hạn thông lượng (Little: c = mu × s) */
+/** Equivalent worker count for nodes limited only by throughput (Little: c = mu × s) */
 function equivalentServers(mu: number, serviceMs: number): number {
   if (!Number.isFinite(mu)) return 1;
   return Math.max(1, (mu * serviceMs) / 1000);
@@ -118,7 +118,7 @@ export function specFor(kind: ComponentKindId, p: ParamValues, ctx: ModelContext
       return base({ routing: 'split', utilizationLabel: 'Users' });
 
     case 'dns': {
-      // Mỗi user phân giải lại tên miền một lần mỗi TTL; phần còn lại dùng kết quả đã cache
+      // Each user re-resolves the domain once per TTL; the rest use the cached result
       const lookupsPerSecond = ctx.totalUsers / Math.max(1, p.cacheTtlSec);
       const lookupProb = ctx.lastLambda > 0 ? Math.min(1, lookupsPerSecond / ctx.lastLambda) : 1;
       return base({ routing: 'split', extraMs: p.lookupMs, extraProb: lookupProb });
@@ -176,7 +176,7 @@ export function specFor(kind: ComponentKindId, p: ParamValues, ctx: ModelContext
     }
 
     case 'worker': {
-      // Một job giữ một slot concurrency cho tới khi các lời gọi phía sau trả về
+      // A job holds a concurrency slot until its downstream calls return
       const slotMs = p.cpuMsPerRequest + ctx.downstreamMs;
       const cpuLimit = (p.vcpu * 1000) / p.cpuMsPerRequest;
       const concurrencyLimit = (p.concurrency * 1000) / Math.max(slotMs, 0.001);
@@ -208,7 +208,7 @@ export function specFor(kind: ComponentKindId, p: ParamValues, ctx: ModelContext
     }
 
     case 'relationalDb': {
-      // Bản sao đọc gánh phần đọc; bản chính vẫn nhận mọi lệnh ghi
+      // Read replicas take the reads; the primary still receives every write
       const primaryShare = 1 - READ_FRACTION + READ_FRACTION / (1 + p.readReplicas);
       const servers = p.vcpu / primaryShare;
       return base({
@@ -251,7 +251,7 @@ export function specFor(kind: ComponentKindId, p: ParamValues, ctx: ModelContext
     }
 
     case 'wideColumnDb': {
-      // Ghi tốn replicationFactor lần, đọc một lần (consistency ONE)
+      // Writes cost replicationFactor times, reads once (consistency ONE)
       const mu = (p.nodes * p.maxOpsPerSecondPerNode) / (READ_FRACTION + (1 - READ_FRACTION) * p.replicationFactor);
       const serviceMs = mixed(p.readMs, p.writeMs);
       return base({
@@ -374,8 +374,8 @@ export function specFor(kind: ComponentKindId, p: ParamValues, ctx: ModelContext
 }
 
 /**
- * Thời gian chờ trung bình trong hàng đợi M/M/c, xấp xỉ Sakasegawa.
- * Cho đường cong độ trễ tăng mạnh khi utilization tiến tới 1 thay vì nhảy bậc.
+ * Mean wait time in an M/M/c queue, Sakasegawa approximation.
+ * Produces a latency curve that rises sharply as utilization approaches 1 instead of jumping in steps.
  */
 export function queueWaitMs(utilization: number, servers: number, serviceMs: number): number {
   if (!(utilization > 0) || !(serviceMs > 0) || !Number.isFinite(servers)) return 0;

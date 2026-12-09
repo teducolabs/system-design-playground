@@ -5,18 +5,18 @@ import { SimulationEngine, TICK_SECONDS } from '../simulation/engine';
 import type { SimGraph } from '../simulation/types';
 
 describe('catalog', () => {
-  it('nhất quán: id không trùng, kind/group/section hợp lệ, tham số ghi đè có trong schema', () => {
+  it('consistent: unique ids, valid kind/group/section, overridden params exist in the schema', () => {
     expect(validateCatalog()).toEqual([]);
   });
 
-  it('có ít nhất 200 thành phần và mỗi nhóm đều có mục', () => {
+  it('has at least 200 components and every group has entries', () => {
     expect(COMPONENTS.length).toBeGreaterThanOrEqual(200);
     for (const group of GROUPS) {
       expect(COMPONENTS.some((c) => c.group === group.id), group.id).toBe(true);
     }
   });
 
-  it('mỗi kind có một mục basics và một icon tồn tại', () => {
+  it('every kind has a basics entry and an existing icon', () => {
     expect(KINDS.map((k) => k.id).sort()).toEqual([...COMPONENT_KIND_IDS].sort());
     for (const kind of COMPONENT_KIND_IDS) {
       expect(getBasicComponent(kind).kind).toBe(kind);
@@ -26,7 +26,7 @@ describe('catalog', () => {
     }
   });
 
-  it('giá trị ghi đè nằm trong miền hợp lệ (không bị resolveParams ép lại)', () => {
+  it('override values are within the valid range (not clamped by resolveParams)', () => {
     for (const component of COMPONENTS) {
       const resolved = resolveParams(component.kind, component);
       for (const [key, value] of Object.entries(component.params ?? {})) {
@@ -35,7 +35,7 @@ describe('catalog', () => {
     }
   });
 
-  it('mọi thành phần chạy được trong engine: không NaN, có lưu lượng đi qua (warehouse chậm vẫn chỉ cần > 0)', () => {
+  it('every component runs in the engine: no NaN, traffic flows through (slow warehouses only need > 0)', () => {
     for (const component of COMPONENTS) {
       if (component.kind === 'trafficSource') continue;
       const kind = getKind(component.kind);
@@ -46,7 +46,7 @@ describe('catalog', () => {
         ],
         edges: [{ id: 'e', source: 'users', target: 'target', weight: 1, latencyMs: 0 }],
       };
-      // Router, cache và queue cần một node phía sau để có chỗ chuyển request
+      // Routers, caches and queues need a downstream node to forward requests to
       if (kind.role === 'router' || kind.role === 'messaging' || component.kind === 'cache') {
         graph.nodes.push({ id: 'backend', kind: 'server', label: 'Backend', params: resolveParams('server', getBasicComponent('server')) });
         graph.edges.push({ id: 'e2', source: 'target', target: 'backend', weight: 1, latencyMs: 0 });

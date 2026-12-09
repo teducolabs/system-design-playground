@@ -12,7 +12,7 @@ const ADDED_LATENCY_MS = 200;
 const INJECTED_FAIL_RATE = 0.1;
 const groupLabel = new Map(GROUPS.map((g) => [g.id, g.label]));
 
-/** Ô số: giữ bản nháp khi gõ, chỉ ghi khi blur/Enter để việc ép min/max không chặn người dùng giữa chừng */
+/** Number input: keeps a draft while typing and commits only on blur/Enter, so min/max clamping does not interrupt the user mid-edit */
 const NumberField: React.FC<{ definition: ParamDefinition; value: number; onCommit: (value: number) => void }> = ({ definition, value, onCommit }) => {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
@@ -68,7 +68,7 @@ const FaultChip: React.FC<{ active: boolean; danger?: boolean; onClick: () => vo
   </button>
 );
 
-/** Nội dung inspector bên phải khi chọn một node */
+/** Right-hand inspector content when a node is selected */
 export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
   const updateNode = useDiagramStore((s) => s.updateNode);
   const removeNode = useDiagramStore((s) => s.removeNode);

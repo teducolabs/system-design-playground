@@ -7,7 +7,7 @@ using SystemDesign.Domain.Models;
 namespace SystemDesign.Tests.Catalog;
 
 /// <summary>
-/// Đảm bảo enum ComponentKind ở backend luôn khớp với catalog dùng chung ở src/shared/catalog
+/// Ensures the backend ComponentKind enum always matches the shared catalog in src/shared/catalog
 /// </summary>
 public class ComponentCatalogTests
 {
@@ -24,7 +24,7 @@ public class ComponentCatalogTests
             directory = directory.Parent;
         }
 
-        throw new FileNotFoundException($"Không tìm thấy src/shared/catalog/{fileName} khi đi ngược từ {AppContext.BaseDirectory}");
+        throw new FileNotFoundException($"Could not find src/shared/catalog/{fileName} walking up from {AppContext.BaseDirectory}");
     }
 
     private static string ToJsonName(ComponentKind kind) =>
@@ -62,7 +62,7 @@ public class ComponentCatalogTests
     [Fact]
     public void DiagramContent_ShouldRoundTripFrontendJson()
     {
-        // Đúng định dạng frontend gửi (diagram/model.ts, schema v2)
+        // Exactly the format the frontend sends (diagram/model.ts, schema v2)
         const string json = """
             {
               "schemaVersion": 2,

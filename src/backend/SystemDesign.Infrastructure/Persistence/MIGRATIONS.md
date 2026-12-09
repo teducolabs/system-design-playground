@@ -1,33 +1,24 @@
 # Database Migrations Guide
 
-## PostgreSQL (từ 12/2026)
+## Current state
 
-Dự án đã chuyển từ SQL Server sang PostgreSQL (provider `Npgsql.EntityFrameworkCore.PostgreSQL`).
-Các migration SQL Server cũ đã bị xoá vì không chạy được trên PostgreSQL. Cần tạo migration khởi tạo mới một lần:
+The database is PostgreSQL (provider `Npgsql.EntityFrameworkCore.PostgreSQL`). The schema is defined by a single
+initial migration, `InitialPostgres`, in `Persistence/Migrations/`. The API applies pending migrations automatically
+on startup (`Database.MigrateAsync()` in `Program.cs`) and seeds the admin user and roles (`AdminSeeder`), so for local
+development you only need an empty database and a valid connection string.
 
-```powershell
-cd src/backend
-dotnet ef migrations add InitialPostgres `
-  --project SystemDesign.Infrastructure `
-  --startup-project SystemDesign.Api `
-  --output-dir Persistence/Migrations
-dotnet ef database update `
-  --project SystemDesign.Infrastructure `
-  --startup-project SystemDesign.Api
-```
-
-Quy ước lưu trữ:
-- `Diagrams.JsonData`, `Scenarios.ContentJson`, `Runs.EnvironmentParams`, `Runs.ResultJson` là cột `jsonb`.
-  Giá trị ghi vào phải là JSON hợp lệ; chuỗi rỗng hoặc text thường sẽ bị PostgreSQL từ chối.
-- PostgreSQL chuẩn hoá jsonb khi lưu (bỏ khoảng trắng, có thể đổi thứ tự key). Đừng so sánh chuỗi JSON đọc ra với chuỗi đã ghi.
-- `CreatedAt` mặc định `now()` (timestamptz). Mọi `DateTime` ghi xuống phải là UTC (`DateTime.UtcNow`), Npgsql từ chối `DateTimeKind.Local`.
-
+Storage conventions:
+- `Diagrams.JsonData` and `Scenarios.ContentJson` are `jsonb` columns.
+  Values written must be valid JSON; PostgreSQL rejects empty strings or plain text.
+- PostgreSQL normalizes jsonb on save (strips whitespace, may reorder keys). Do not compare the JSON string read back with the string written.
+- `CreatedAt` defaults to `now()` (timestamptz). Every `DateTime` written must be UTC (`DateTime.UtcNow`); Npgsql rejects `DateTimeKind.Local`.
 
 ## Quick Commands
 
-Tất cả commands được chạy từ folder solution (`src/backend/SystemDesignPlayground/`).
+Run all commands from `src/backend/`. The helper functions in `src/backend/scripts/MigrationHelpers.ps1`
+wrap the same commands.
 
-### Tạo Migration
+### Create a Migration
 ```powershell
 dotnet ef migrations add <MigrationName> `
   --project SystemDesign.Infrastructure `
@@ -35,7 +26,7 @@ dotnet ef migrations add <MigrationName> `
   --output-dir Persistence/Migrations
 ```
 
-### Áp dụng Migration
+### Apply a Migration
 ```powershell
 dotnet ef database update `
   --project SystemDesign.Infrastructure `
@@ -44,13 +35,13 @@ dotnet ef database update `
 
 ### Rollback Migration
 ```powershell
-# Rollback về migration trước đó
+# Roll back to the previous migration
 dotnet ef database update <PreviousMigrationName> `
   --project SystemDesign.Infrastructure `
   --startup-project SystemDesign.Api
 ```
 
-### Xóa Migration chưa apply
+### Remove an unapplied Migration
 ```powershell
 dotnet ef migrations remove `
   --project SystemDesign.Infrastructure `
@@ -66,14 +57,14 @@ dotnet ef migrations list `
 
 ### Generate SQL Script
 ```powershell
-# Tạo script cho tất cả migrations
+# Generate a script for all migrations
 dotnet ef migrations script `
   --project SystemDesign.Infrastructure `
   --startup-project SystemDesign.Api `
   --output migrations.sql `
   --idempotent
 
-# Tạo script từ migration cụ thể
+# Generate a script from a specific migration
 dotnet ef migrations script <FromMigration> <ToMigration> `
   --project SystemDesign.Infrastructure `
   --startup-project SystemDesign.Api `
@@ -82,8 +73,8 @@ dotnet ef migrations script <FromMigration> <ToMigration> `
 
 ## Tips
 
-1. Luôn review code migration trước khi apply
-2. Backup database trước khi apply migration lên production
-3. Sử dụng `--idempotent` flag khi tạo SQL scripts cho production
-4. Test migrations trên local/dev environment trước
-5. Đặt tên migration có ý nghĩa: `AddUserTable`, `UpdateProductIndex`, etc.
+1. Always review migration code before applying
+2. Back up the database before applying migrations to production
+3. Use the `--idempotent` flag when generating SQL scripts for production
+4. Test migrations in a local/dev environment first
+5. Give migrations meaningful names: `AddUserTable`, `UpdateProductIndex`, etc.

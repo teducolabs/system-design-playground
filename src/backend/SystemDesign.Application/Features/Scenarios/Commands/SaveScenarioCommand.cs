@@ -8,7 +8,7 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Scenarios.Commands;
 
 /// <summary>
-/// Command để lưu một scenario mới
+/// Command to save a new scenario
 /// </summary>
 public sealed record SaveScenarioCommand(
     Guid DiagramId,
@@ -21,7 +21,7 @@ public sealed record SaveScenarioCommand(
 ) : IRequest<Result<ScenarioDto>>;
 
 /// <summary>
-/// Handler xử lý SaveScenarioCommand - sử dụng Primary Constructor
+/// Handler for SaveScenarioCommand - uses a primary constructor
 /// </summary>
 public sealed class SaveScenarioHandler(IRepository<Scenario> scenarioRepository, IRepository<Diagram> diagramRepository) 
     : IRequestHandler<SaveScenarioCommand, Result<ScenarioDto>>
@@ -33,12 +33,12 @@ public sealed class SaveScenarioHandler(IRepository<Scenario> scenarioRepository
 
         try
         {
-            // Kiểm tra Diagram có tồn tại không
+            // Check that the diagram exists
             var diagramExists = await diagramRepository.ExistsAsync(request.DiagramId, cancellationToken);
             if (!diagramExists)
-                return Result<ScenarioDto>.Failure("Diagram không tồn tại");
+                return Result<ScenarioDto>.Failure("Diagram not found");
 
-            // Tạo Scenario mới
+            // Create the new scenario
             var scenario = new Scenario
             {
                 DiagramId = request.DiagramId,
@@ -57,7 +57,7 @@ public sealed class SaveScenarioHandler(IRepository<Scenario> scenarioRepository
         }
         catch (Exception ex)
         {
-            return Result<ScenarioDto>.Failure($"Lỗi khi lưu scenario: {ex.Message}");
+            return Result<ScenarioDto>.Failure($"Error saving scenario: {ex.Message}");
         }
     }
 }

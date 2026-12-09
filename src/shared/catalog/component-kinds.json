@@ -219,7 +219,7 @@
           "min": 0,
           "unit": "s",
           "integer": true,
-          "help": "0 = không tự khởi động lại"
+          "help": "0 = no automatic restart"
         }
       ]
     },

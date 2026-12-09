@@ -69,7 +69,7 @@ const ProjectCard: React.FC<{ diagram: DiagramDto; onOpen: () => void; onDelete:
   );
 };
 
-/** Danh sách sơ đồ đã lưu + lối tắt tạo mới hoặc mở template */
+/** Saved diagrams list + shortcuts to create a new one or open a template */
 export const ProjectListPage: React.FC = () => {
   const navigate = useNavigate();
   const [diagrams, setDiagrams] = useState<DiagramDto[] | null>(null);

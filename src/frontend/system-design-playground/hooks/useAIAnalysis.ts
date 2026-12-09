@@ -3,7 +3,7 @@ import { aiApi } from '@/services/ai.service';
 import type { AIAnalysisStatus, AIAnalysisType, BackendDiagramContent } from '@/services/types/ai.types';
 
 /**
- * Hook để sử dụng AI analysis features
+ * Hook for using AI analysis features
  */
 export function useAIAnalysis() {
   const [status, setStatus] = useState<AIAnalysisStatus>('idle');
@@ -11,7 +11,7 @@ export function useAIAnalysis() {
   const [error, setError] = useState<string | null>(null);
 
   /**
-   * Phân tích kiến trúc theo loại
+   * Analyze the architecture by type
    */
   const analyze = useCallback(async (
     type: AIAnalysisType,
@@ -101,7 +101,7 @@ export function useAIAnalysis() {
 }
 
 /**
- * Hook đơn giản để chat với AI
+ * Simple hook for chatting with the AI
  */
 export function useAIChat() {
   const [isLoading, setIsLoading] = useState(false);
@@ -131,7 +131,7 @@ export function useAIChat() {
 }
 
 /**
- * Hook để batch multiple AI analyses
+ * Hook for batching multiple AI analyses
  */
 export function useBatchAIAnalysis() {
   const [status, setStatus] = useState<AIAnalysisStatus>('idle');

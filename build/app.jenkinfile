@@ -5,7 +5,7 @@ pipeline {
         REPO_URL = 'https://github.com/teduinternational/system-design-playground.git'
         BRANCH = 'master'
 
-        // 👉 Thư mục React app (đổi nếu khác)
+        // 👉 React app folder (change if different)
         FRONTEND_DIR = 'src\\frontend\\system-design-playground'
 
         BUILD_DIR = 'dist'

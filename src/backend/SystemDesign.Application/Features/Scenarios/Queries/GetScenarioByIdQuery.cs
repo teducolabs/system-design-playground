@@ -8,12 +8,12 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Scenarios.Queries;
 
 /// <summary>
-/// Query để lấy một scenario theo ID
+/// Query to get a scenario by ID
 /// </summary>
 public sealed record GetScenarioByIdQuery(Guid Id) : IRequest<Result<ScenarioDto>>;
 
 /// <summary>
-/// Handler xử lý GetScenarioByIdQuery
+/// Handler for GetScenarioByIdQuery
 /// </summary>
 public sealed class GetScenarioByIdHandler(IRepository<Scenario> repository) 
     : IRequestHandler<GetScenarioByIdQuery, Result<ScenarioDto>>
@@ -24,13 +24,13 @@ public sealed class GetScenarioByIdHandler(IRepository<Scenario> repository)
         {
             var scenario = await repository.GetByIdAsync(request.Id, cancellationToken);
             if (scenario == null || scenario.IsDeleted)
-                return Result<ScenarioDto>.Failure("Scenario không tồn tại");
+                return Result<ScenarioDto>.Failure("Scenario not found");
 
             return Result<ScenarioDto>.Success(scenario.ToDto());
         }
         catch (Exception ex)
         {
-            return Result<ScenarioDto>.Failure($"Lỗi khi lấy scenario: {ex.Message}");
+            return Result<ScenarioDto>.Failure($"Error getting scenario: {ex.Message}");
         }
     }
 }

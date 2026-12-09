@@ -5,32 +5,32 @@ using SystemDesign.Domain.Models;
 namespace SystemDesign.Application.Features.AI;
 
 /// <summary>
-/// Service để tạo phân tích kiến trúc hệ thống bằng AI
+/// Service that produces AI analyses of a system architecture
 /// </summary>
 public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder promptBuilder)
 {
     /// <summary>
-    /// Phân tích kiến trúc hệ thống và đưa ra đề xuất
+    /// Analyze the system architecture and give recommendations
     /// </summary>
     public async Task<string> AnalyzeArchitectureAsync(
         DiagramContent diagramData,
         CancellationToken cancellationToken = default)
     {
-        // 1. Xây dựng prompt từ diagram
+        // 1. Build the prompt from the diagram
         var systemDescription = promptBuilder.BuildFromDiagram(diagramData);
 
-        // 2. Tạo system prompt cho AI
-        var systemPrompt = @"Bạn là một kiến trúc sư hệ thống chuyên nghiệp với nhiều năm kinh nghiệm.
-                                Nhiệm vụ của bạn là phân tích kiến trúc hệ thống được mô tả và đưa ra:
-                                1. Đánh giá tổng quan về kiến trúc
-                                2. Điểm mạnh của thiết kế hiện tại
-                                3. Các vấn đề tiềm ẩn hoặc bottleneck
-                                4. Đề xuất cải thiện cụ thể
-                                5. Best practices nên áp dụng
+        // 2. Create the system prompt for the AI
+        var systemPrompt = @"You are a professional system architect with many years of experience.
+                                Your task is to analyze the described system architecture and provide:
+                                1. An overall assessment of the architecture
+                                2. Strengths of the current design
+                                3. Potential issues or bottlenecks
+                                4. Concrete improvement recommendations
+                                5. Best practices to apply
 
-                                Trả lời bằng tiếng Việt, rõ ràng và có cấu trúc.";
+                                Answer in English, clearly and in a structured way.";
 
-        // 3. Gọi AI service
+        // 3. Call the AI service
         var analysis = await aiService.GenerateResponseAsync(
             systemPrompt,
             systemDescription,
@@ -41,7 +41,7 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
     }
 
     /// <summary>
-    /// Đề xuất cải thiện performance cho hệ thống
+    /// Suggest performance improvements for the system
     /// </summary>
     public async Task<string> SuggestPerformanceImprovementsAsync(
         DiagramContent diagramData,
@@ -49,21 +49,21 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
     {
         var systemDescription = promptBuilder.BuildFromDiagram(diagramData);
 
-        var systemPrompt = @"Bạn là chuyên gia về performance optimization cho hệ thống phân tán.
-                                Phân tích kiến trúc và đưa ra các đề xuất cụ thể để:
-                                1. Giảm latency
-                                2. Tăng throughput
-                                3. Cải thiện khả năng mở rộng (scalability)
-                                4. Tối ưu hóa resource usage
-                                5. Tăng reliability
+        var systemPrompt = @"You are an expert in performance optimization for distributed systems.
+                                Analyze the architecture and give concrete recommendations to:
+                                1. Reduce latency
+                                2. Increase throughput
+                                3. Improve scalability
+                                4. Optimize resource usage
+                                5. Increase reliability
 
-                                Mỗi đề xuất cần bao gồm:
-                                - Vấn đề hiện tại
-                                - Giải pháp đề xuất
-                                - Lợi ích kỳ vọng
-                                - Trade-offs (nếu có)
+                                Each recommendation should include:
+                                - The current problem
+                                - The proposed solution
+                                - Expected benefits
+                                - Trade-offs (if any)
 
-                                Trả lời bằng tiếng Việt.";
+                                Answer in English.";
 
         var suggestions = await aiService.GenerateResponseAsync(
             systemPrompt,
@@ -75,7 +75,7 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
     }
 
     /// <summary>
-    /// Phát hiện các vấn đề bảo mật tiềm ẩn
+    /// Detect potential security issues
     /// </summary>
     public async Task<string> DetectSecurityIssuesAsync(
         DiagramContent diagramData,
@@ -83,21 +83,21 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
     {
         var systemDescription = promptBuilder.BuildFromDiagram(diagramData);
 
-        var systemPrompt = @"Bạn là chuyên gia bảo mật hệ thống (Security Expert).
-                            Phân tích kiến trúc và xác định:
-                            1. Các lỗ hổng bảo mật tiềm ẩn
-                            2. Điểm yếu trong authentication/authorization
-                            3. Rủi ro về data security
-                            4. Vấn đề về network security
+        var systemPrompt = @"You are a system security expert.
+                            Analyze the architecture and identify:
+                            1. Potential security vulnerabilities
+                            2. Weaknesses in authentication/authorization
+                            3. Data security risks
+                            4. Network security issues
                             5. Compliance concerns
 
-                            Cho mỗi vấn đề, đề xuất:
-                            - Mức độ nghiêm trọng (Critical/High/Medium/Low)
-                            - Impact nếu bị tấn công
-                            - Giải pháp khắc phục
-                            - Best practices nên áp dụng
+                            For each issue, provide:
+                            - Severity (Critical/High/Medium/Low)
+                            - Impact if exploited
+                            - Remediation
+                            - Best practices to apply
 
-                            Trả lời bằng tiếng Việt.";
+                            Answer in English.";
 
         var securityReport = await aiService.GenerateResponseAsync(
             systemPrompt,
@@ -109,7 +109,7 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
     }
 
     /// <summary>
-    /// Tạo tài liệu kiến trúc chi tiết
+    /// Generate detailed architecture documentation
     /// </summary>
     public async Task<string> GenerateArchitectureDocumentationAsync(
         DiagramContent diagramData,
@@ -118,8 +118,8 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
     {
         var systemDescription = promptBuilder.BuildFromDiagram(diagramData);
 
-        var systemPrompt = $@"Bạn là technical writer chuyên nghiệp.
-                            Tạo tài liệu kiến trúc chi tiết cho dự án ""{projectName}"" bao gồm:
+        var systemPrompt = $@"You are a professional technical writer.
+                            Create detailed architecture documentation for the project ""{projectName}"" covering:
 
                             1. Executive Summary
                             2. System Overview
@@ -134,7 +134,7 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
                             8. Monitoring & Observability
                             9. Future Enhancements
 
-                            Sử dụng format Markdown. Trả lời bằng tiếng Việt.";
+                            Use Markdown format. Answer in English.";
 
         var documentation = await aiService.GenerateResponseAsync(
             systemPrompt,
@@ -146,7 +146,7 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
     }
 
     /// <summary>
-    /// So sánh với các pattern phổ biến
+    /// Compare with common patterns
     /// </summary>
     public async Task<string> CompareWithDesignPatternsAsync(
         DiagramContent diagramData,
@@ -154,10 +154,10 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
     {
         var systemDescription = promptBuilder.BuildFromDiagram(diagramData);
 
-        var systemPrompt = @"Bạn là chuyên gia về Software Architecture Patterns.
-                            Phân tích kiến trúc hiện tại và:
+        var systemPrompt = @"You are an expert in software architecture patterns.
+                            Analyze the current architecture and:
 
-                            1. Xác định pattern nào đang được sử dụng (nếu có)
+                            1. Identify which patterns are in use (if any)
                                - Microservices
                                - Event-Driven
                                - Layered Architecture
@@ -165,13 +165,13 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
                                - Saga Pattern
                                - etc.
 
-                            2. So sánh với best practices của pattern đó
+                            2. Compare against that pattern's best practices
 
-                            3. Đề xuất patterns phù hợp hơn (nếu cần)
+                            3. Suggest better-suited patterns (if needed)
 
-                            4. Ví dụ cụ thể về cách áp dụng
+                            4. Give concrete examples of how to apply them
 
-                            Trả lời bằng tiếng Việt, có code examples nếu cần.";
+                            Answer in English, with code examples if needed.";
 
         var comparison = await aiService.GenerateResponseAsync(
             systemPrompt,
@@ -183,7 +183,7 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
     }
 
     /// <summary>
-    /// Ước tính chi phí vận hành
+    /// Estimate operating cost
     /// </summary>
     public async Task<string> EstimateOperationalCostAsync(
         DiagramContent diagramData,
@@ -192,27 +192,27 @@ public class ArchitectureAnalysisService(IAIService aiService, PromptBuilder pro
     {
         var systemDescription = promptBuilder.BuildFromDiagram(diagramData);
 
-        var systemPrompt = $@"Bạn là chuyên gia về Cloud Cost Optimization.
-                            Dựa trên kiến trúc và traffic ước tính {expectedTrafficPerDay:N0} requests/day:
+        var systemPrompt = $@"You are an expert in cloud cost optimization.
+                            Based on the architecture and an estimated traffic of {expectedTrafficPerDay:N0} requests/day:
 
-                            1. Ước tính chi phí vận hành hàng tháng:
+                            1. Estimate the monthly operating cost:
                                - Compute costs
                                - Storage costs
                                - Network costs
                                - Database costs
                                - Managed services costs
 
-                            2. Đề xuất tối ưu hóa chi phí:
+                            2. Recommend cost optimizations:
                                - Reserved instances
                                - Auto-scaling strategies
                                - Resource right-sizing
                                - Caching strategies
 
-                            3. Cost breakdown theo component
+                            3. Cost breakdown by component
 
-                            4. ROI và cost-benefit analysis
+                            4. ROI and cost-benefit analysis
 
-                            Cung cấp con số ước tính cụ thể. Trả lời bằng tiếng Việt.";
+                            Provide concrete estimated figures. Answer in English.";
 
         var costEstimate = await aiService.GenerateResponseAsync(
             systemPrompt,

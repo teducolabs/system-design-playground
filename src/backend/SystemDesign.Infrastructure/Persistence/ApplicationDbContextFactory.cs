@@ -5,14 +5,14 @@ using Microsoft.Extensions.Configuration;
 namespace SystemDesign.Infrastructure.Persistence;
 
 /// <summary>
-/// Factory để EF Core tools có thể tạo DbContext khi chạy migrations
-/// Tự động đọc connection string từ appsettings.Development.json
+/// Factory so EF Core tools can create the DbContext when running migrations
+/// Automatically reads the connection string from appsettings.Development.json
 /// </summary>
 public class ApplicationDbContextFactory : IDesignTimeDbContextFactory<ApplicationDbContext>
 {
     public ApplicationDbContext CreateDbContext(string[] args)
     {
-        // Build configuration từ appsettings.Development.json trong project Api
+        // Build configuration from appsettings.Development.json in the Api project
         var basePath = Path.Combine(Directory.GetCurrentDirectory(), "..", "SystemDesign.Api");
         
         var configuration = new ConfigurationBuilder()

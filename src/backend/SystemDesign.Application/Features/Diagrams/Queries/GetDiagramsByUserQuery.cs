@@ -8,12 +8,12 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Diagrams.Queries;
 
 /// <summary>
-/// Query để lấy diagrams theo user
+/// Query to get diagrams by user
 /// </summary>
 public sealed record GetDiagramsByUserQuery(string UserId) : IRequest<Result<IEnumerable<DiagramDto>>>;
 
 /// <summary>
-/// Handler xử lý GetDiagramsByUserQuery
+/// Handler for GetDiagramsByUserQuery
 /// </summary>
 public sealed class GetDiagramsByUserHandler(IRepository<Diagram> repository) 
     : IRequestHandler<GetDiagramsByUserQuery, Result<IEnumerable<DiagramDto>>>
@@ -31,7 +31,7 @@ public sealed class GetDiagramsByUserHandler(IRepository<Diagram> repository)
         }
         catch (Exception ex)
         {
-            return Result<IEnumerable<DiagramDto>>.Failure($"Lỗi khi lấy diagram theo user: {ex.Message}");
+            return Result<IEnumerable<DiagramDto>>.Failure($"Error getting diagrams by user: {ex.Message}");
         }
     }
 }

@@ -40,7 +40,7 @@ function download(content: string, filename: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Yêu cầu canvas canh lại khung nhìn (sau khi mở sơ đồ khác) */
+/** Ask the canvas to refit the viewport (after opening another diagram) */
 const requestFitView = () => useLiveSimStore.setState((s) => ({ viewRequest: s.viewRequest + 1 }));
 
 const EditorLayout: React.FC = () => {
@@ -65,8 +65,8 @@ const EditorLayout: React.FC = () => {
   useLiveSimulationSync();
   useEffect(() => startScratchAutosave(), []);
 
-  // Mở sơ đồ theo URL: ?id=... (sơ đồ đã lưu), ?new=1 (bản nháp mới), ?template=... (bản nháp từ template),
-  // không có gì thì mở lại bản nháp cục bộ. Sau new/template URL được dọn về /editor mà không mở lại.
+  // Open a diagram from the URL: ?id=... (saved diagram), ?new=1 (new draft), ?template=... (draft from a template);
+  // otherwise reopen the local draft. After new/template, the URL is reset to /editor without reopening.
   const templateParam = searchParams.get('template');
   const skipNextOpen = useRef(false);
   useEffect(() => {
@@ -137,7 +137,7 @@ const EditorLayout: React.FC = () => {
     try {
       const diagram = useDiagramStore.getState().getDiagram();
       const loadProfile = useLiveSimStore.getState().loadProfile;
-      // Ngưỡng p95 = p95 mô phỏng ở tải cơ bản, nới 50% cho sai khác môi trường thật
+      // p95 threshold = simulated p95 at baseline load, plus 50% headroom for real-environment differences
       const simulated = runHeadless(diagram, 30);
       const p95 = simulated.p95LatencyMs ? simulated.p95LatencyMs * 1.5 : undefined;
       downloadK6Script(exportToK6(diagram, { loadProfile, p95ThresholdMs: p95 }), 'load-test.js');
@@ -147,7 +147,7 @@ const EditorLayout: React.FC = () => {
     }
   };
 
-  // Cảnh báo khi đóng tab lúc sơ đồ đã lưu có thay đổi chưa lưu (bản nháp thì đã tự lưu cục bộ)
+  // Warn when closing the tab if a saved diagram has unsaved changes (drafts are already autosaved locally)
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       const doc = useDocumentStore.getState();
@@ -158,7 +158,7 @@ const EditorLayout: React.FC = () => {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  // Phím tắt: Space chạy/tạm dừng, Ctrl/Cmd+S lưu
+  // Shortcuts: Space to run/pause, Ctrl/Cmd+S to save
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
@@ -253,7 +253,7 @@ const EditorLayout: React.FC = () => {
   );
 };
 
-/** Inspector khi chưa chọn node: bài học của blueprint đang mở, hoặc hướng dẫn ngắn */
+/** Inspector when no node is selected: the open blueprint's lesson, or a short guide */
 const InspectorIdle: React.FC = () => {
   const hasLesson = useLiveSimStore((s) => s.activeTemplate !== null);
   if (hasLesson) return <LessonCard />;
@@ -266,7 +266,7 @@ const InspectorIdle: React.FC = () => {
   );
 };
 
-/** Trang editor: header, rail + sidebar trái, canvas với dock dưới, inspector phải */
+/** Editor page: header, rail + left sidebar, canvas with bottom dock, right inspector */
 export const EditorPage: React.FC = () => (
   <ReactFlowProvider>
     <EditorLayout />

@@ -3,7 +3,7 @@
 @baseUrl = https://localhost:7146
 @token = 
 
-### 1. Login để lấy token
+### 1. Login to get a token
 POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
@@ -31,8 +31,8 @@ Authorization: Bearer {{token}}
 ### 6. Get Resource without token - 401 Unauthorized
 GET {{baseUrl}}/api/resources/diagram-123
 
-### 7. Get Resource với token của user khác - 403 Forbidden
-# Để test: generate token cho user khác, sau đó thử access resource của owner khác
+### 7. Get Resource with another user's token - 403 Forbidden
+# To test: generate a token for another user, then try to access a resource owned by someone else
 GET {{baseUrl}}/api/resources/diagram-123
 Authorization: Bearer {{token}}
 

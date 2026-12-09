@@ -19,7 +19,7 @@ export async function exportCanvasToPng(
 
     // Generate PNG from the React Flow element
     const dataUrl = await toPng(reactFlowElement, {
-      backgroundColor: '#f7f8fa', // Nền canvas sáng
+      backgroundColor: '#f7f8fa', // Light canvas background
       cacheBust: true,
       pixelRatio: 2, // Higher quality (2x resolution)
       filter: (node) => {

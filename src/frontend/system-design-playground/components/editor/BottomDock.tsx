@@ -21,7 +21,7 @@ const TABS: { id: DockTab; label: string }[] = [
   { id: 'events', label: 'Events' },
 ];
 
-/** Ô chỉ số trong tab Metrics */
+/** Metric tile in the Metrics tab */
 const MetricCard: React.FC<{ label: string; value: string; hint?: string; tone?: Tone }> = ({ label, value, hint, tone = 'default' }) => (
   <div className="rounded-lg border border-border bg-white px-3 py-2">
     <div className="text-[11px] text-muted">{label}</div>
@@ -33,7 +33,7 @@ const MetricCard: React.FC<{ label: string; value: string; hint?: string; tone?:
   </div>
 );
 
-/** Số đọc nhanh trên thanh tab, luôn thấy kể cả khi dock thu gọn */
+/** Quick readout on the tab bar, always visible even when the dock is collapsed */
 const Readout: React.FC<{ label: string; value: string; tone?: Tone }> = ({ label, value, tone = 'default' }) => (
   <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
     <span className="text-[11px] text-muted">{label}</span>
@@ -42,8 +42,8 @@ const Readout: React.FC<{ label: string; value: string; tone?: Tone }> = ({ labe
 );
 
 /**
- * Dock dưới canvas: tab Metrics (số liệu toàn hệ thống), Trends (biểu đồ trực tiếp), Events (nhật ký sự cố).
- * Thanh tab luôn hiện kèm số đọc nhanh; phần nội dung thu gọn được.
+ * Dock below the canvas: Metrics tab (system-wide figures), Trends (live charts), Events (incident log).
+ * The tab bar is always shown with quick readouts; the content area is collapsible.
  */
 export const BottomDock: React.FC<{
   tab: DockTab;

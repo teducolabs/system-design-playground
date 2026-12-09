@@ -28,7 +28,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Divider, IconButton, Popover } from './ui';
 import { SimulationSettings } from './SimPopovers';
 
-/** Phần trái của header: logo, điều khiển mô phỏng (chạy/tạm dừng, đặt lại, tốc độ, kịch bản tải), chụp ảnh, sự kiện, cài đặt */
+/** Left side of the header: logo, simulation controls (run/pause, reset, speed, load scenario), snapshot, events, settings */
 export const SimBar: React.FC<{ onExportPng: () => void; onShowEvents: () => void }> = ({ onExportPng, onShowEvents }) => {
   const status = useLiveSimStore((s) => s.status);
   const speed = useLiveSimStore((s) => s.speed);
@@ -171,7 +171,7 @@ const MenuItem: React.FC<{ icon: React.ReactNode; label: string; hint?: string; 
   </button>
 );
 
-/** Phần phải của header: tên sơ đồ, trạng thái lưu, Save, AI, menu thêm, tài khoản */
+/** Right side of the header: diagram name, save status, Save, AI, more menu, account */
 export const ProjectBar: React.FC<ProjectActions> = (actions) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();

@@ -6,22 +6,22 @@ import { useDiagramStore } from '../../stores/useDiagramStore';
 import { formatMs, formatRate } from '../../simulation/format';
 import type { SeriesPoint } from '../../simulation/types';
 
-// ---------- Bảng màu (đã kiểm tra trên nền sáng #ffffff: dải sáng, độ bão hoà, tách màu cho người mù màu, độ tương phản với nền chỉ ở mức cảnh báo nên luôn kèm chú thích và bảng số) ----------
+// ---------- Palette (checked on light background #ffffff: lightness range, saturation, color-blind separation; contrast against the background is only at warning level, so always pair with a legend and a data table) ----------
 
-/** Màu phân loại theo thứ tự cố định (bước màu cho nền sáng); màu gắn với node, không theo thứ hạng */
+/** Categorical colors in a fixed order (light-background steps); colors are tied to nodes, not to rank */
 const SERIES_COLORS = ['#257de0', '#f47230', '#00b894'];
-/** Màu trạng thái "critical" - chỉ dùng cho request lỗi */
+/** "critical" status color - used only for failed requests */
 const CRITICAL = '#dc3c3d';
 const INK_PRIMARY = '#191919';
 const INK_SECONDARY = '#666666';
 const GRID = '#e7e7e7';
 const AXIS = '#c2c2c2';
 
-/** Hiển thị 2 phút mô phỏng gần nhất */
+/** Show the last 2 minutes of simulation */
 const WINDOW_SECONDS = 120;
 /**
- * Tối đa 3 node mỗi biểu đồ tài nguyên. Các đường có thể đứng cạnh bất kỳ đường nào nên bảng màu
- * phải phân biệt được mọi cặp; chỉ 3 màu đầu đạt yêu cầu đó (kể cả với người mù màu).
+ * At most 3 nodes per resource chart. Any line can sit next to any other, so the palette
+ * must distinguish every pair; only the first 3 colors meet that bar (including for color-blind users).
  */
 const MAX_NODE_LINES = 3;
 const UTIL_THRESHOLD = 0.8;
@@ -38,9 +38,9 @@ interface ChartDef {
   title: string;
   series: SeriesDef[];
   format: (value: number) => string;
-  /** Nhãn trục y gọn hơn format */
+  /** More compact y-axis label than format */
   axisFormat?: (value: number) => string;
-  /** Miền trục y cố định (ví dụ 0..100%) */
+  /** Fixed y-axis domain (e.g. 0..100%) */
   domain?: [number, number];
   threshold?: { value: number; label: string };
   empty?: string;
@@ -82,7 +82,7 @@ const ChartTooltip: React.FC<{
   );
 };
 
-// ---------- Một biểu đồ ----------
+// ---------- Single chart ----------
 
 const Legend: React.FC<{ series: SeriesDef[] }> = ({ series }) => (
   <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1">
@@ -240,11 +240,11 @@ const ChartCard: React.FC<{
   );
 };
 
-// ---------- Dữ liệu ----------
+// ---------- Data ----------
 
 /**
- * Chọn tối đa MAX_NODE_LINES node có giá trị đỉnh cao nhất trong cửa sổ.
- * Node chưa từng vượt 1% bị bỏ để biểu đồ không đầy đường nằm sát đáy.
+ * Pick up to MAX_NODE_LINES nodes with the highest peak value in the window.
+ * Nodes that never exceed 1% are dropped so the chart is not cluttered with lines hugging the bottom.
  */
 function topNodes(points: SeriesPoint[], pick: (point: SeriesPoint, id: string) => number | undefined): string[] {
   const peaks = new Map<string, number>();
@@ -264,20 +264,20 @@ function topNodes(points: SeriesPoint[], pick: (point: SeriesPoint, id: string) 
 
 const percent = (value: number) => `${Math.round(value)}%`;
 
-/** Biểu đồ trực tiếp: throughput, độ trễ, tài nguyên chính và bộ nhớ của các node nóng nhất */
+/** Live charts: throughput, latency, main resource and memory of the hottest nodes */
 export const LiveCharts: React.FC = () => {
   const series = useLiveSimStore((s) => s.series);
   const status = useLiveSimStore((s) => s.status);
   const diagramNodes = useDiagramStore((s) => s.nodes);
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  // Màu gắn cố định với node trong suốt một lần chạy (không đổi theo thứ hạng); lần chạy mới cấp lại từ đầu
+  // Colors stay fixed to a node for the whole run (not by rank); a new run reassigns from scratch
   const runId = useLiveSimStore((s) => s.runId);
   const colors = useRef({ runId: -1, byChart: new Map<string, Map<string, string>>() });
   if (colors.current.runId !== runId) colors.current = { runId, byChart: new Map() };
   /**
-   * Gán màu cho các node đang hiện trong một biểu đồ: node giữ màu cũ nếu còn hiện,
-   * node mới nhận màu còn trống trong 3 màu đầu.
+   * Assign colors to the nodes shown in a chart: a node keeps its color while still shown,
+   * new nodes get a free color from the first 3.
    */
   const assignColors = (chartId: string, ids: string[]): Map<string, string> => {
     let map = colors.current.byChart.get(chartId);
@@ -371,7 +371,7 @@ export const LiveCharts: React.FC = () => {
       },
     ];
     return { rows, charts };
-    // assignColors đọc/ghi ref nên không cần là dependency
+    // assignColors reads/writes a ref, so it does not need to be a dependency
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [series, labelById, runId]);
 

@@ -8,7 +8,7 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Diagrams.Commands;
 
 /// <summary>
-/// Command để cập nhật diagram
+/// Command to update a diagram
 /// </summary>
 public sealed record UpdateDiagramCommand(
     Guid Id,
@@ -18,7 +18,7 @@ public sealed record UpdateDiagramCommand(
 ) : IRequest<Result<DiagramDto>>;
 
 /// <summary>
-/// Handler xử lý UpdateDiagramCommand
+/// Handler for UpdateDiagramCommand
 /// </summary>
 public sealed class UpdateDiagramHandler(IRepository<Diagram> repository) 
     : IRequestHandler<UpdateDiagramCommand, Result<DiagramDto>>
@@ -33,7 +33,7 @@ public sealed class UpdateDiagramHandler(IRepository<Diagram> repository)
             var diagram = await repository.GetByIdAsync(request.Id, cancellationToken);
             
             if (diagram == null || diagram.IsDeleted)
-                return Result<DiagramDto>.Failure("Không tìm thấy diagram");
+                return Result<DiagramDto>.Failure("Diagram not found");
 
             diagram.Name = request.Name;
             diagram.Description = request.Description;
@@ -48,7 +48,7 @@ public sealed class UpdateDiagramHandler(IRepository<Diagram> repository)
         }
         catch (Exception ex)
         {
-            return Result<DiagramDto>.Failure($"Lỗi khi cập nhật diagram: {ex.Message}");
+            return Result<DiagramDto>.Failure($"Error updating diagram: {ex.Message}");
         }
     }
 }

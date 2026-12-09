@@ -15,10 +15,10 @@ import type { ArchitectureTemplate } from '../templates/templates';
 import { buildTemplateDiagram } from '../templates/buildTemplate';
 
 /**
- * Trạng thái mô phỏng trực tiếp. Tách khỏi useDiagramStore vì snapshot đổi 10 lần mỗi giây:
- * ghi vào sơ đồ sẽ kích hoạt tự lưu localStorage và gọi API metrics liên tục.
- * Lỗi chèn vào node (faults), zone outage và kịch bản tải cũng nằm ở đây: đó là thí nghiệm
- * trong lần chạy, không phải thiết kế, nên không lưu cùng sơ đồ.
+ * Live simulation state. Kept separate from useDiagramStore because the snapshot changes 10 times per second:
+ * writing it into the diagram would trigger localStorage autosave and constant metrics API calls.
+ * Injected node faults, zone outages and the load profile live here too: they are experiments
+ * within a run, not part of the design, so they are not saved with the diagram.
  */
 
 export type LiveSimStatus = 'stopped' | 'running' | 'paused';
@@ -26,7 +26,7 @@ export type LiveSimStatus = 'stopped' | 'running' | 'paused';
 export const SPEED_OPTIONS = [0.5, 1, 5, 20] as const;
 export const MAX_SPEED = SPEED_OPTIONS[SPEED_OPTIONS.length - 1];
 
-/** Giữ tối đa 10 phút chuỗi thời gian cho biểu đồ (một điểm mỗi giây mô phỏng) */
+/** Keep at most 10 minutes of time series for charts (one point per simulated second) */
 const MAX_SERIES = 600;
 const MAX_EVENTS = 200;
 
@@ -34,42 +34,42 @@ interface LiveSimState {
   status: LiveSimStatus;
   speed: number;
   seed: number;
-  /** Tăng mỗi lần bắt đầu chạy mới - để biểu đồ cấp lại màu cho node */
+  /** Incremented on each new run - so charts reassign node colors */
   runId: number;
   snapshot: SimSnapshot | null;
   series: SeriesPoint[];
   events: SimEvent[];
   unreadEvents: number;
   error: string | null;
-  /** Lý do worker tự tạm dừng (ví dụ dừng ở lần crash đầu) */
+  /** Why the worker paused itself (e.g. stop on first crash) */
   pausedReason: string | null;
   faults: Record<string, NodeFaults>;
   loadProfile: LoadProfileId;
   failedZones: ZoneId[];
   pauseOnCrash: boolean;
-  /** Template đang mở: kịch bản sự cố của nó chạy mỗi lần Run */
+  /** Currently open template: its incident script runs on every Run */
   activeTemplate: ArchitectureTemplate | null;
-  /** Tăng khi cần canvas fit lại khung nhìn (sau khi nạp template) */
+  /** Incremented when the canvas needs to re-fit the view (after loading a template) */
   viewRequest: number;
 
-  /** Bắt đầu mới từ sơ đồ hiện tại, hoặc chạy tiếp nếu đang tạm dừng */
+  /** Start fresh from the current diagram, or resume if paused */
   play: () => void;
   pause: () => void;
-  /** Dừng hẳn, xoá kết quả, bỏ mọi lỗi đã chèn; node trở về hiển thị tĩnh */
+  /** Stop completely, clear results and remove all injected faults; nodes return to static display */
   stop: () => void;
   setSpeed: (speed: number) => void;
   setSeed: (seed: number) => void;
   setLoadProfile: (profile: LoadProfileId) => void;
   toggleZone: (zone: ZoneId) => void;
   setPauseOnCrash: (enabled: boolean) => void;
-  /** Bật/tắt từng loại lỗi trên một node; giá trị undefined là bỏ lỗi đó */
+  /** Toggle each fault type on a node; an undefined value removes that fault */
   setFault: (nodeId: string, patch: Partial<NodeFaults>) => void;
   markEventsRead: () => void;
-  /** Gửi sơ đồ hiện tại cho worker nếu có thay đổi ảnh hưởng mô phỏng */
+  /** Send the current diagram to the worker if a change affects the simulation */
   resync: () => void;
-  /** Dừng mô phỏng, thay sơ đồ bằng template và đặt kịch bản tải của nó */
+  /** Stop the simulation, replace the diagram with the template and apply its load profile */
   loadTemplate: (template: ArchitectureTemplate) => void;
-  /** Bỏ template đang mở (sơ đồ giữ nguyên, kịch bản sự cố không chạy nữa) */
+  /** Close the open template (the diagram stays, its incident script no longer runs) */
   dismissTemplate: () => void;
 }
 
@@ -245,9 +245,9 @@ export const useLiveSimStore = create<LiveSimState>()((set, get) => {
   };
 });
 
-/** Số liệu trực tiếp của một node, null khi chưa chạy mô phỏng */
+/** Live metrics for a node, null when the simulation has not run */
 export const useNodeLiveStats = (nodeId: string) => useLiveSimStore((state) => state.snapshot?.nodes[nodeId] ?? null);
 
-/** Lỗi đang chèn vào một node */
+/** Faults currently injected into a node */
 export const useNodeFaults = (nodeId: string | null) =>
   useLiveSimStore((state) => (nodeId ? state.faults[nodeId] : undefined));

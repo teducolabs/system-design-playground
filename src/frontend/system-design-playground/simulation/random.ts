@@ -1,4 +1,4 @@
-/** Bộ sinh số ngẫu nhiên có seed (mulberry32) để kết quả mô phỏng tái lập được */
+/** Seeded random number generator (mulberry32) so simulation results are reproducible */
 export type Rng = () => number;
 
 export function createRng(seed: number): Rng {
@@ -12,14 +12,14 @@ export function createRng(seed: number): Rng {
   };
 }
 
-/** Phân phối chuẩn N(0, 1) theo Box–Muller */
+/** Standard normal distribution N(0, 1) via Box–Muller */
 export function normal(rng: Rng): number {
   let u = 0;
   while (u === 0) u = rng();
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
 }
 
-/** Phân phối mũ với kỳ vọng mean */
+/** Exponential distribution with the given mean */
 export function exponential(rng: Rng, mean: number): number {
   if (!(mean > 0)) return 0;
   return -Math.log(1 - rng()) * mean;

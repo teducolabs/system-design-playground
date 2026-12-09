@@ -19,7 +19,7 @@ const ANALYSES: { value: AIAnalysisType; label: string; description: string }[] 
 const inputClass =
   'w-full h-9 rounded-lg border border-border bg-white px-3 text-[13px] text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/10';
 
-/** Gửi sơ đồ (schema v2) lên các endpoint AI và hiển thị kết quả */
+/** Send the diagram (schema v2) to the AI endpoints and display the results */
 export const AIDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const documentName = useDocumentStore((s) => s.name);
   const nodeCount = useDiagramStore((s) => s.nodes.length);

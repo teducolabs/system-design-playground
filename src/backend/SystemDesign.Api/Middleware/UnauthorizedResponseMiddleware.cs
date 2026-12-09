@@ -1,7 +1,7 @@
 namespace SystemDesign.Api.Middleware;
 
 /// <summary>
-/// Middleware để xử lý 401 Unauthorized và trả về JSON response chuẩn
+/// Middleware that handles 401 Unauthorized and returns a standard JSON response
 /// </summary>
 public class UnauthorizedResponseMiddleware(RequestDelegate next)
 {
@@ -9,7 +9,7 @@ public class UnauthorizedResponseMiddleware(RequestDelegate next)
     {
         await next(context);
 
-        // Kiểm tra nếu response là 401 Unauthorized
+        // Check whether the response is 401 Unauthorized
         if (context.Response.StatusCode == StatusCodes.Status401Unauthorized 
             && !context.Response.HasStarted)
         {
@@ -29,7 +29,7 @@ public class UnauthorizedResponseMiddleware(RequestDelegate next)
 }
 
 /// <summary>
-/// Extension method để đăng ký Middleware
+/// Extension method to register the middleware
 /// </summary>
 public static class UnauthorizedResponseMiddlewareExtensions
 {

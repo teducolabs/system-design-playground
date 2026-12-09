@@ -1,7 +1,7 @@
 namespace SystemDesign.Domain.Entities;
 
 /// <summary>
-/// Interface cho các resource có owner
+/// Interface for resources that have an owner
 /// </summary>
 public interface IOwnable
 {

@@ -1,5 +1,5 @@
 ### System Design Playground API Testing
-### Sử dụng REST Client extension trong VS Code
+### Use the REST Client extension in VS Code
 
 @baseUrl = http://localhost:5000
 @diagramId = 
@@ -10,7 +10,7 @@
 # DIAGRAMS ENDPOINTS
 ###############################################
 
-### 1. Tạo diagram mới
+### 1. Create a new diagram
 POST {{baseUrl}}/api/diagrams
 Content-Type: application/json
 
@@ -21,19 +21,19 @@ Content-Type: application/json
   "createdBy": "admin"
 }
 
-### 2. Lấy tất cả diagrams
+### 2. Get all diagrams
 GET {{baseUrl}}/api/diagrams
 
-### 3. Filter diagrams theo user
+### 3. Filter diagrams by user
 GET {{baseUrl}}/api/diagrams?userId=admin
 
-### 4. Search diagrams theo tên
+### 4. Search diagrams by name
 GET {{baseUrl}}/api/diagrams?search=ecommerce
 
-### 5. Lấy diagram theo ID
+### 5. Get diagram by ID
 GET {{baseUrl}}/api/diagrams/{{diagramId}}
 
-### 6. Cập nhật diagram
+### 6. Update diagram
 PUT {{baseUrl}}/api/diagrams/{{diagramId}}
 Content-Type: application/json
 
@@ -43,37 +43,37 @@ Content-Type: application/json
   "jsonData": "{\"nodes\":[],\"edges\":[]}"
 }
 
-### 7. Xóa diagram
+### 7. Delete diagram
 DELETE {{baseUrl}}/api/diagrams/{{diagramId}}
 
 ###############################################
 # SCENARIOS ENDPOINTS
 ###############################################
 
-### 8. Tạo scenario mới cho diagram
+### 8. Create a new scenario for a diagram
 POST {{baseUrl}}/api/diagrams/{{diagramId}}/scenarios
 Content-Type: application/json
 
 {
-  "name": "Phương án Microservices",
+  "name": "Microservices option",
   "versionTag": "1.0.0",
   "contentJson": "{\"nodes\":[{\"id\":\"node1\",\"type\":\"service\",\"data\":{\"label\":\"API Gateway\"}}],\"edges\":[]}",
   "changeLog": "Initial microservices design",
   "isSnapshot": false
 }
 
-### 9. Lấy tất cả scenarios của diagram
+### 9. Get all scenarios of a diagram
 GET {{baseUrl}}/api/diagrams/{{diagramId}}/scenarios
 
-### 10. Lấy scenario theo ID
+### 10. Get scenario by ID
 GET {{baseUrl}}/api/scenarios/{{scenarioId}}
 
-### 11. Cập nhật scenario
+### 11. Update scenario
 PUT {{baseUrl}}/api/scenarios/{{scenarioId}}
 Content-Type: application/json
 
 {
-  "name": "Phương án Microservices v2",
+  "name": "Microservices option v2",
   "contentJson": "{\"nodes\":[{\"id\":\"node1\",\"type\":\"service\",\"data\":{\"label\":\"API Gateway\"}},{\"id\":\"node2\",\"type\":\"cache\",\"data\":{\"label\":\"Redis\"}}],\"edges\":[]}",
   "changeLog": "Added Redis cache layer"
 }

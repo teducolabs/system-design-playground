@@ -21,7 +21,7 @@ export const COMPONENTS: CatalogComponent[] = componentsFile.components as Catal
 const kindById = new Map<string, KindDefinition>(KINDS.map((k) => [k.id, k]));
 const componentById = new Map<string, CatalogComponent>(COMPONENTS.map((c) => [c.id, c]));
 
-/** Mục "basics" đại diện cho từng kind - dùng khi node không có componentId hợp lệ */
+/** The "basics" entry representing each kind - used when a node has no valid componentId */
 const basicComponentByKind = new Map<string, CatalogComponent>();
 for (const component of COMPONENTS) {
   if (component.group === 'basics' && !basicComponentByKind.has(component.kind)) {
@@ -66,8 +66,8 @@ function clampParam(definition: ParamDefinition, value: number): number {
 }
 
 /**
- * Trả về bộ tham số đầy đủ cho một kind: mặc định của kind, ghi đè bởi catalog, rồi bởi giá trị đã lưu.
- * Key lạ (không có trong schema của kind) bị loại bỏ, giá trị không phải số hữu hạn bị thay bằng mặc định.
+ * Returns the full parameter set for a kind: kind defaults, overridden by the catalog, then by saved values.
+ * Unknown keys (not in the kind's schema) are dropped; non-finite values are replaced with defaults.
  */
 export function resolveParams(
   kind: ComponentKindId,
@@ -83,14 +83,14 @@ export function resolveParams(
   return result;
 }
 
-/** Ép một giá trị người dùng nhập về miền hợp lệ của tham số */
+/** Clamp a user-entered value into the parameter's valid range */
 export function sanitizeParam(kind: ComponentKindId, key: string, value: number): number | undefined {
   const definition = getKind(kind).params.find((p) => p.key === key);
   if (!definition || !Number.isFinite(value)) return undefined;
   return clampParam(definition, value);
 }
 
-/** Kiểm tra tính nhất quán của catalog - gọi trong test hoặc lúc dev */
+/** Check catalog consistency - called in tests or during development */
 export function validateCatalog(): string[] {
   const errors: string[] = [];
   const kindIds = new Set<string>(COMPONENT_KIND_IDS);
@@ -99,25 +99,25 @@ export function validateCatalog(): string[] {
   const seen = new Set<string>();
 
   for (const kind of KINDS) {
-    if (!kindIds.has(kind.id)) errors.push(`kinds: "${kind.id}" không có trong COMPONENT_KIND_IDS`);
+    if (!kindIds.has(kind.id)) errors.push(`kinds: "${kind.id}" is not in COMPONENT_KIND_IDS`);
   }
   for (const id of COMPONENT_KIND_IDS) {
-    if (!kindById.has(id)) errors.push(`kinds: thiếu định nghĩa cho "${id}"`);
-    else if (!basicComponentByKind.has(id)) errors.push(`components: thiếu mục basics cho kind "${id}"`);
+    if (!kindById.has(id)) errors.push(`kinds: missing definition for "${id}"`);
+    else if (!basicComponentByKind.has(id)) errors.push(`components: missing basics entry for kind "${id}"`);
   }
   for (const component of COMPONENTS) {
-    if (seen.has(component.id)) errors.push(`components: trùng id "${component.id}"`);
+    if (seen.has(component.id)) errors.push(`components: duplicate id "${component.id}"`);
     seen.add(component.id);
     const kind = kindById.get(component.kind);
     if (!kind) {
-      errors.push(`components: "${component.id}" dùng kind lạ "${component.kind}"`);
+      errors.push(`components: "${component.id}" uses unknown kind "${component.kind}"`);
       continue;
     }
-    if (!groupIds.has(component.group)) errors.push(`components: "${component.id}" dùng group lạ "${component.group}"`);
-    if (!sectionIds.has(component.section)) errors.push(`components: "${component.id}" dùng section lạ "${component.section}"`);
+    if (!groupIds.has(component.group)) errors.push(`components: "${component.id}" uses unknown group "${component.group}"`);
+    if (!sectionIds.has(component.section)) errors.push(`components: "${component.id}" uses unknown section "${component.section}"`);
     const paramKeys = new Set(kind.params.map((p) => p.key));
     for (const key of Object.keys(component.params ?? {})) {
-      if (!paramKeys.has(key)) errors.push(`components: "${component.id}" ghi đè tham số lạ "${key}"`);
+      if (!paramKeys.has(key)) errors.push(`components: "${component.id}" overrides unknown param "${key}"`);
     }
   }
   return errors;

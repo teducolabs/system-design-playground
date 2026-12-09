@@ -6,7 +6,7 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Api.Endpoints;
 
 /// <summary>
-/// Demo endpoints cho Resource-based Authorization
+/// Demo endpoints for Resource-based Authorization
 /// </summary>
 public static class ResourceAuthEndpoints
 {
@@ -22,7 +22,7 @@ public static class ResourceAuthEndpoints
             HttpContext context,
             IAuthorizationService authService) =>
         {
-            // Mock resource - trong thực tế lấy từ database
+            // Mock resource - in practice, loaded from the database
             var resource = new DiagramResource
             {
                 Id = id,
@@ -31,7 +31,7 @@ public static class ResourceAuthEndpoints
                 CreatedAt = DateTime.UtcNow.AddDays(-7)
             };
 
-            // Kiểm tra authorization với OwnerOnly policy
+            // Check authorization with the OwnerOnly policy
             var authResult = await authService.AuthorizeAsync(
                 context.User, 
                 resource, 
@@ -65,7 +65,7 @@ public static class ResourceAuthEndpoints
                 CreatedAt = DateTime.UtcNow.AddDays(-7)
             };
 
-            // Kiểm tra authorization
+            // Check authorization
             var authResult = await authService.AuthorizeAsync(
                 context.User,
                 resource,

@@ -8,7 +8,7 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Diagrams.Commands;
 
 /// <summary>
-/// Command để tạo diagram mới
+/// Command to create a new diagram
 /// </summary>
 public sealed record CreateDiagramCommand(
     string Name,
@@ -18,7 +18,7 @@ public sealed record CreateDiagramCommand(
 ) : IRequest<Result<DiagramDto>>;
 
 /// <summary>
-/// Handler xử lý CreateDiagramCommand - sử dụng Primary Constructor
+/// Handler for CreateDiagramCommand - uses a primary constructor
 /// </summary>
 public sealed class CreateDiagramHandler(IRepository<Diagram> repository) 
     : IRequestHandler<CreateDiagramCommand, Result<DiagramDto>>
@@ -28,9 +28,9 @@ public sealed class CreateDiagramHandler(IRepository<Diagram> repository)
         if (DiagramContentValidator.Validate(request.JsonData) is { } invalid)
             return Result<DiagramDto>.Failure(invalid);
 
-        // OwnerId là cột NOT NULL và là khoá lọc "diagram của tôi"; endpoint truyền userId từ JWT vào CreatedBy
+        // OwnerId is a NOT NULL column and the "my diagrams" filter key; the endpoint passes the userId from the JWT into CreatedBy
         if (string.IsNullOrWhiteSpace(request.CreatedBy))
-            return Result<DiagramDto>.Failure("Thiếu thông tin người tạo diagram");
+            return Result<DiagramDto>.Failure("Missing diagram creator information");
 
         try
         {
@@ -50,7 +50,7 @@ public sealed class CreateDiagramHandler(IRepository<Diagram> repository)
         }
         catch (Exception ex)
         {
-            return Result<DiagramDto>.Failure($"Lỗi khi tạo diagram: {ex.Message}");
+            return Result<DiagramDto>.Failure($"Error creating diagram: {ex.Message}");
         }
     }
 }

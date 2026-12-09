@@ -1,15 +1,15 @@
-# Tiêu chuẩn Dự án System Design Playground
-## Công nghệ & Ngôn ngữ
+# System Design Playground Project Standards
+## Technologies & Languages
 - Backend: .NET 10 (C# 14+), Minimal API.
 - Frontend: React (Functional Components, Hooks), TypeScript, Tailwind CSS.
 - Database: SQL Server (Entity Framework Core).
-## Quy tắc Backend (.NET 10)
-- Luôn sử dụng **Primary Constructors** cho Dependency Injection.
-- Sử dụng **Minimal API** map trong Extension methods, không dùng Controllers.
-- Áp dụng **Clean Architecture**: Domain -> Application -> Infrastructure -> Api.
-- Sử dụng **Result Pattern** cho các Service thay vì throw Exceptions.
-- Ưu tiên sử dụng `System.Text.Json` với các tính năng mới của .NET 10.
-## Quy tắc Frontend (React)
-- Sử dụng Vite làm build tool.
-- Luôn khai báo Type/Interface rõ ràng cho Props (dùng TS) hoặc JSDoc.
-- Các component UI phức tạp phải tách ra khỏi logic của React Flow.
+## Backend Rules (.NET 10)
+- Always use **Primary Constructors** for Dependency Injection.
+- Use **Minimal API** mapped in extension methods; do not use Controllers.
+- Apply **Clean Architecture**: Domain -> Application -> Infrastructure -> Api.
+- Use the **Result Pattern** in services instead of throwing exceptions.
+- Prefer `System.Text.Json` with the new .NET 10 features.
+## Frontend Rules (React)
+- Use Vite as the build tool.
+- Always declare explicit Types/Interfaces for Props (with TS) or JSDoc.
+- Complex UI components must be kept separate from React Flow logic.

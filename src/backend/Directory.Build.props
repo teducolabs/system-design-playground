@@ -1,11 +1,11 @@
 <Project>
-  <!-- Thiết lập dùng chung cho mọi project backend -->
+  <!-- Shared settings for all backend projects -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <!-- Kiểm tra lỗ hổng cả gói gián tiếp khi restore -->
+    <!-- Audit transitive packages for vulnerabilities on restore -->
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>
   </PropertyGroup>

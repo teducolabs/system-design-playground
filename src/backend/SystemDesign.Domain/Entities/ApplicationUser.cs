@@ -3,22 +3,22 @@ using Microsoft.AspNetCore.Identity;
 namespace SystemDesign.Domain.Entities;
 
 /// <summary>
-/// Application User - kế thừa IdentityUser để mở rộng thêm properties
+/// Application user - extends IdentityUser with additional properties
 /// </summary>
 public class ApplicationUser : IdentityUser
 {
     /// <summary>
-    /// Tên đầy đủ của user
+    /// The user's full name
     /// </summary>
     public string? FullName { get; set; }
 
     /// <summary>
-    /// Ngày tạo tài khoản
+    /// Account creation date
     /// </summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     /// <summary>
-    /// Ngày cập nhật cuối
+    /// Last updated date
     /// </summary>
     public DateTime? UpdatedAt { get; set; }
 
@@ -28,7 +28,7 @@ public class ApplicationUser : IdentityUser
     public string? AvatarUrl { get; set; }
 
     /// <summary>
-    /// Có active hay không
+    /// Whether the user is active
     /// </summary>
     public bool IsActive { get; set; } = true;
 

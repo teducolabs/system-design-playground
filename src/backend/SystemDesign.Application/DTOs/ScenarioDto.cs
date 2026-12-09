@@ -1,7 +1,7 @@
 namespace SystemDesign.Application.DTOs;
 
 /// <summary>
-/// DTO cho Scenario entity
+/// DTO for Scenario entity
 /// </summary>
 public sealed record ScenarioDto
 {
@@ -18,8 +18,8 @@ public sealed record ScenarioDto
 }
 
 /// <summary>
-/// DTO để tạo Scenario mới
-/// Note: DiagramId được lấy từ URL route, không cần gửi trong body
+/// DTO to create a new Scenario
+/// Note: DiagramId comes from the URL route, no need to send it in the body
 /// </summary>
 public sealed record CreateScenarioDto
 {

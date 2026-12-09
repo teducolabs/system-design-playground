@@ -5,7 +5,7 @@ using SystemDesign.Domain.Models;
 namespace SystemDesign.Api.Endpoints;
 
 /// <summary>
-/// Extension methods để map AI endpoints
+/// Extension methods to map AI endpoints
 /// </summary>
 public static class AIEndpoints
 {
@@ -14,7 +14,7 @@ public static class AIEndpoints
         var group = app.MapGroup("/api/ai")
             .WithTags("AI");
 
-        // GET /api/ai/test - Test AI service với câu hỏi về .NET Backend
+        // GET /api/ai/test - Test the AI service with a question about .NET backend
         group.MapGet("/test", async (
             string? question,
             IAIService aiService,
@@ -37,10 +37,10 @@ public static class AIEndpoints
             });
         })
         .WithName("TestAI")
-        .WithSummary("Test AI service với câu hỏi về .NET Backend")
-        .WithDescription("Gửi câu hỏi (qua query param 'question') và nhận câu trả lời từ AI về .NET Backend");
+        .WithSummary("Test the AI service with a question about .NET backend")
+        .WithDescription("Send a question (via the 'question' query param) and get an AI answer about .NET backend");
 
-        // POST /api/ai/chat - Chat với custom system và user prompts
+        // POST /api/ai/chat - Chat with custom system and user prompts
         group.MapPost("/chat", async (
             ChatRequest request,
             IAIService aiService,
@@ -58,9 +58,9 @@ public static class AIEndpoints
             ));
         })
         .WithName("ChatAI")
-        .WithSummary("Chat với AI sử dụng custom prompts");
+        .WithSummary("Chat with the AI using custom prompts");
 
-        // POST /api/ai/analyze-architecture - Phân tích kiến trúc hệ thống
+        // POST /api/ai/analyze-architecture - Analyze the system architecture
         group.MapPost("/analyze-architecture", async (
             DiagramContent diagramData,
             ArchitectureAnalysisService analysisService,
@@ -75,10 +75,10 @@ public static class AIEndpoints
             });
         })
         .WithName("AnalyzeArchitecture")
-        .WithSummary("Phân tích kiến trúc hệ thống bằng AI")
-        .WithDescription("Gửi DiagramContent (nodes + edges) để nhận đánh giá và đề xuất từ AI");
+        .WithSummary("Analyze the system architecture with AI")
+        .WithDescription("Send DiagramContent (nodes + edges) to get an AI review and recommendations");
 
-        // POST /api/ai/suggest-performance - Đề xuất cải thiện performance
+        // POST /api/ai/suggest-performance - Suggest performance improvements
         group.MapPost("/suggest-performance", async (
             DiagramContent diagramData,
             ArchitectureAnalysisService analysisService,
@@ -93,9 +93,9 @@ public static class AIEndpoints
             });
         })
         .WithName("SuggestPerformance")
-        .WithSummary("Đề xuất cải thiện performance cho hệ thống");
+        .WithSummary("Suggest performance improvements for the system");
 
-        // POST /api/ai/detect-security-issues - Phát hiện vấn đề bảo mật
+        // POST /api/ai/detect-security-issues - Detect security issues
         group.MapPost("/detect-security-issues", async (
             DiagramContent diagramData,
             ArchitectureAnalysisService analysisService,
@@ -110,9 +110,9 @@ public static class AIEndpoints
             });
         })
         .WithName("DetectSecurityIssues")
-        .WithSummary("Phát hiện các vấn đề bảo mật tiềm ẩn");
+        .WithSummary("Detect potential security issues");
 
-        // POST /api/ai/generate-documentation - Tạo tài liệu kiến trúc
+        // POST /api/ai/generate-documentation - Generate architecture documentation
         group.MapPost("/generate-documentation", async (
             ArchitectureDocumentationRequest request,
             ArchitectureAnalysisService analysisService,
@@ -131,9 +131,9 @@ public static class AIEndpoints
             });
         })
         .WithName("GenerateDocumentation")
-        .WithSummary("Tạo tài liệu kiến trúc chi tiết");
+        .WithSummary("Generate detailed architecture documentation");
 
-        // POST /api/ai/compare-patterns - So sánh với design patterns
+        // POST /api/ai/compare-patterns - Compare with design patterns
         group.MapPost("/compare-patterns", async (
             DiagramContent diagramData,
             ArchitectureAnalysisService analysisService,
@@ -148,9 +148,9 @@ public static class AIEndpoints
             });
         })
         .WithName("ComparePatterns")
-        .WithSummary("So sánh kiến trúc với các design patterns phổ biến");
+        .WithSummary("Compare the architecture with common design patterns");
 
-        // POST /api/ai/estimate-cost - Ước tính chi phí vận hành
+        // POST /api/ai/estimate-cost - Estimate operating cost
         group.MapPost("/estimate-cost", async (
             CostEstimationRequest request,
             ArchitectureAnalysisService analysisService,
@@ -169,14 +169,14 @@ public static class AIEndpoints
             });
         })
         .WithName("EstimateCost")
-        .WithSummary("Ước tính chi phí vận hành hệ thống");
+        .WithSummary("Estimate the system's operating cost");
 
         return app;
     }
 }
 
 /// <summary>
-/// Request model cho chat endpoint
+/// Request model for chat endpoint
 /// </summary>
 public record ChatRequest(
     string UserPrompt,
@@ -184,7 +184,7 @@ public record ChatRequest(
 );
 
 /// <summary>
-/// Response model cho chat endpoint
+/// Response model for chat endpoint
 /// </summary>
 public record ChatResponse(
     string Question,
@@ -193,7 +193,7 @@ public record ChatResponse(
 );
 
 /// <summary>
-/// Request model cho architecture documentation
+/// Request model for architecture documentation
 /// </summary>
 public record ArchitectureDocumentationRequest(
     DiagramContent DiagramData,
@@ -201,7 +201,7 @@ public record ArchitectureDocumentationRequest(
 );
 
 /// <summary>
-/// Request model cho cost estimation
+/// Request model for cost estimation
 /// </summary>
 public record CostEstimationRequest(
     DiagramContent DiagramData,

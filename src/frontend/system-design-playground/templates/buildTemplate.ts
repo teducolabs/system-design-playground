@@ -2,7 +2,7 @@ import { findComponent, resolveParams } from '../catalog';
 import { DIAGRAM_SCHEMA_VERSION, type Diagram } from '../diagram/model';
 import type { ArchitectureTemplate } from './templates';
 
-/** Dựng sơ đồ (schema v2) từ một template */
+/** Build a diagram (schema v2) from a template */
 export function buildTemplateDiagram(template: ArchitectureTemplate): Diagram {
   return {
     schemaVersion: DIAGRAM_SCHEMA_VERSION,

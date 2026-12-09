@@ -5,10 +5,10 @@ import { useLiveSimStore } from '../stores/useLiveSimStore';
 const SYNC_DELAY_MS = 150;
 
 /**
- * Gắn vào trang editor:
- * - sửa params / nối dây / xoá node trong lúc mô phỏng thì worker nhận sơ đồ mới,
- * - rời trang thì dừng mô phỏng và giải phóng worker.
- * Kéo node đổi vị trí không gửi gì vì khoá so sánh bỏ qua vị trí.
+ * Attach to the editor page:
+ * - editing params / wiring / deleting nodes during simulation sends the new diagram to the worker,
+ * - leaving the page stops the simulation and releases the worker.
+ * Dragging nodes to new positions sends nothing because the comparison key ignores position.
  */
 export function useLiveSimulationSync(): void {
   useEffect(() => {

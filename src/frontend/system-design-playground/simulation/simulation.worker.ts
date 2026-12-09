@@ -1,16 +1,16 @@
 /// <reference lib="webworker" />
-// Chạy engine ngoài main thread để canvas không giật khi mô phỏng ở tốc độ cao.
+// Runs the engine off the main thread so the canvas stays smooth at high simulation speeds.
 
 import { SimulationEngine, TICK_SECONDS } from './engine';
 import type { WorkerRequest, WorkerResponse } from './types';
 
 declare const self: DedicatedWorkerGlobalScope;
 
-/** Chu kỳ vòng lặp theo thời gian thực */
+/** Real-time loop interval */
 const LOOP_INTERVAL_MS = 50;
-/** Gửi snapshot về UI tối đa 10 lần mỗi giây */
+/** Send snapshots to the UI at most 10 times per second */
 const POST_INTERVAL_MS = 100;
-/** Giới hạn số tick mỗi vòng lặp; máy chậm thì mô phỏng chậm lại thay vì treo */
+/** Cap on ticks per loop; on slow machines the simulation slows down instead of hanging */
 const MAX_TICKS_PER_LOOP = 1000;
 
 let engine: SimulationEngine | null = null;
@@ -57,7 +57,7 @@ function loop(): void {
     for (let i = 0; i < ticks; i++) {
       engine.step();
       if (pauseOnCrash && engine.crashCount > crashesBefore) {
-        // Dừng ngay tại tick có crash để người dùng xem trạng thái lúc đó
+        // Stop right at the crash tick so the user can inspect the state at that moment
         running = false;
         debtSeconds = 0;
         postSnapshot('Paused on first crash');

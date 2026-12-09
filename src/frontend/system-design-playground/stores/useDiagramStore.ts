@@ -16,14 +16,14 @@ import {
 } from '../diagram/model';
 
 /**
- * Sơ đồ đang mở trong editor (định dạng React Flow).
- * Đọc/ghi qua Diagram (schema v2) bằng setDiagram / getDiagram.
+ * Diagram open in the editor (React Flow format).
+ * Read/write via Diagram (schema v2) with setDiagram / getDiagram.
  */
 interface DiagramState {
   nodes: FlowNode[];
   edges: FlowEdge[];
   selectedNodeId: string | null;
-  /** Tăng mỗi khi sơ đồ thay đổi nội dung (không tính chọn node) - dùng cho tự lưu */
+  /** Incremented whenever the diagram content changes (excluding node selection) - used for autosave */
   revision: number;
 
   setDiagram: (diagram: Diagram) => void;
@@ -31,7 +31,7 @@ interface DiagramState {
   addComponent: (componentId: string, position: Position) => string;
   updateNode: (nodeId: string, patch: Partial<NodeData>) => void;
   removeNode: (nodeId: string) => void;
-  /** Nhân bản node kèm các cạnh vào/ra (scale out ngang); trả về id node mới */
+  /** Duplicate a node along with its incoming/outgoing edges (horizontal scale-out); returns the new node id */
   duplicateNode: (nodeId: string) => string | null;
   connect: (source: string, target: string) => void;
   selectNode: (nodeId: string | null) => void;
@@ -39,11 +39,11 @@ interface DiagramState {
   onEdgesChange: (changes: EdgeChange[]) => void;
 }
 
-/** Khoảng cách dọc giữa node gốc và bản sao; xấp xỉ chiều cao thẻ node cộng lề */
+/** Vertical gap between the original node and its copy; roughly the node card height plus margin */
 const CLONE_STEP_Y = 120;
 const NODE_FOOTPRINT = { width: 228, height: 96 };
 
-/** "App Server" -> "App Server 2"; "App Server 2" -> số tiếp theo chưa dùng */
+/** "App Server" -> "App Server 2"; "App Server 2" -> the next unused number */
 function cloneLabel(label: string, taken: Set<string>): string {
   const match = label.match(/^(.*?)\s+(\d+)$/);
   const stem = match ? match[1] : label;
@@ -52,7 +52,7 @@ function cloneLabel(label: string, taken: Set<string>): string {
   return `${stem} ${n}`;
 }
 
-/** Vị trí ngay dưới node gốc, đi xuống tới ô đầu tiên không đè lên node nào */
+/** Position right below the original node, moving down to the first slot that doesn't overlap any node */
 function clonePosition(origin: Position, nodes: FlowNode[]): Position {
   const overlaps = (p: Position) =>
     nodes.some((n) => Math.abs(n.position.x - p.x) < NODE_FOOTPRINT.width && Math.abs(n.position.y - p.y) < NODE_FOOTPRINT.height);
@@ -61,7 +61,7 @@ function clonePosition(origin: Position, nodes: FlowNode[]): Position {
   return candidate;
 }
 
-/** Thay đổi chỉ là chọn/kích thước thì không coi là sửa sơ đồ */
+/** Changes that are only selection/dimensions don't count as editing the diagram */
 const isContentChange = (change: NodeChange | EdgeChange) => change.type !== 'select' && change.type !== 'dimensions';
 
 export const useDiagramStore = create<DiagramState>()((set, get) => ({
@@ -121,7 +121,7 @@ export const useDiagramStore = create<DiagramState>()((set, get) => ({
         label: cloneLabel(original.data.label, new Set(state.nodes.map((n) => n.data.label))),
       },
     };
-    // Giữ nguyên kết nối: ai gọi node gốc thì cũng gọi bản sao (LB chia tải), bản sao gọi tiếp các node phía sau
+    // Keep connections: whoever calls the original also calls the copy (LB splits load), and the copy calls the downstream nodes
     const clonedEdges = state.edges
       .filter((e) => e.source === nodeId || e.target === nodeId)
       .map((e) => {
@@ -159,7 +159,7 @@ export const useDiagramStore = create<DiagramState>()((set, get) => ({
       const nodes = applyNodeChanges(changes, state.nodes) as FlowNode[];
       const removed = new Set(changes.filter((c) => c.type === 'remove').map((c) => (c as { id: string }).id));
       const selected = nodes.find((node) => node.selected)?.id ?? null;
-      // Vị trí đang kéo (dragging) đổi liên tục; chỉ tính là sửa khi thả chuột
+      // Position while dragging changes constantly; only count it as an edit on mouse release
       const content = changes.some((c) => isContentChange(c) && !(c.type === 'position' && c.dragging));
       return {
         nodes,
@@ -176,6 +176,6 @@ export const useDiagramStore = create<DiagramState>()((set, get) => ({
     })),
 }));
 
-/** Node đang chọn (null nếu không có) */
+/** Currently selected node (null if none) */
 export const useSelectedNode = () =>
   useDiagramStore((state) => (state.selectedNodeId ? state.nodes.find((n) => n.id === state.selectedNodeId) ?? null : null));

@@ -3,13 +3,13 @@ using SystemDesign.Domain.Enums;
 namespace SystemDesign.Domain.Models;
 
 // ============================================
-// Nội dung sơ đồ (schema v2) - lưu nguyên dạng JSON (jsonb) trong Diagram.JsonData và Scenario.ContentJson.
-// Khớp với Diagram / DiagramNode / DiagramEdge ở frontend (diagram/model.ts).
-// Mô phỏng chạy ở trình duyệt; backend chỉ lưu, kiểm tra và đọc nội dung (ví dụ để dựng prompt AI).
+// Diagram content (schema v2) - stored as raw JSON (jsonb) in Diagram.JsonData and Scenario.ContentJson.
+// Matches Diagram / DiagramNode / DiagramEdge in the frontend (diagram/model.ts).
+// Simulation runs in the browser; the backend only stores, validates and reads the content (e.g. to build AI prompts).
 // ============================================
 
-/// <summary>Toàn bộ sơ đồ</summary>
-/// <param name="SchemaVersion">Phiên bản cấu trúc, hiện là 2</param>
+/// <summary>The whole diagram</summary>
+/// <param name="SchemaVersion">Schema version, currently 2</param>
 public record DiagramContent(
     int SchemaVersion,
     List<DiagramNode> Nodes,
@@ -19,11 +19,11 @@ public record DiagramContent(
     public const int CurrentSchemaVersion = 2;
 }
 
-/// <summary>Một thành phần trên sơ đồ</summary>
-/// <param name="Kind">Kiểu hành vi - quyết định cách mô phỏng</param>
-/// <param name="ComponentId">Id mục trong catalog (ví dụ "aws-rds", "redis") - chỉ là nhãn sản phẩm</param>
-/// <param name="Params">Tham số theo schema của Kind (ví dụ vcpu, cpuMsPerRequest, ramGb)</param>
-/// <param name="Zone">Availability zone: "a", "b" hoặc "c"</param>
+/// <summary>A component on the diagram</summary>
+/// <param name="Kind">Behavior kind - determines how it is simulated</param>
+/// <param name="ComponentId">Catalog entry id (e.g. "aws-rds", "redis") - only a product label</param>
+/// <param name="Params">Parameters per the Kind's schema (e.g. vcpu, cpuMsPerRequest, ramGb)</param>
+/// <param name="Zone">Availability zone: "a", "b" or "c"</param>
 public record DiagramNode(
     string Id,
     ComponentKind Kind,
@@ -34,9 +34,9 @@ public record DiagramNode(
     Position? Position = null
 );
 
-/// <summary>Kết nối có hướng: Source gửi request tới Target</summary>
-/// <param name="Weight">Tỉ trọng chia tải khi Source nối tới nhiều Target (mặc định 1)</param>
-/// <param name="LatencyMs">Độ trễ mạng thêm trên kết nối</param>
+/// <summary>Directed connection: Source sends requests to Target</summary>
+/// <param name="Weight">Load-split weight when Source connects to multiple Targets (default 1)</param>
+/// <param name="LatencyMs">Extra network latency on the connection</param>
 public record DiagramEdge(
     string Id,
     string Source,
@@ -45,5 +45,5 @@ public record DiagramEdge(
     double? LatencyMs = null
 );
 
-/// <summary>Vị trí node trên canvas</summary>
+/// <summary>Node position on the canvas</summary>
 public record Position(double X, double Y);

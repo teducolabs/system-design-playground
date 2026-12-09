@@ -44,7 +44,7 @@ const Chip: React.FC<{ active: boolean; onClick: () => void; label: string; coun
   </button>
 );
 
-/** Thẻ template: bấm để nạp; nếu canvas đang có sơ đồ thì hỏi lại trước khi thay */
+/** Template card: click to load; if the canvas already has a diagram, confirm before replacing it */
 const TemplateCard: React.FC<{ template: ArchitectureTemplate }> = ({ template }) => {
   const loadTemplate = useLiveSimStore((s) => s.loadTemplate);
   const active = useLiveSimStore((s) => s.activeTemplate?.id === template.id);
@@ -96,7 +96,7 @@ const RAIL_ITEMS: { mode: SidebarMode; label: string; icon: React.ReactNode }[] 
   { mode: 'blueprints', label: 'Blueprints', icon: <BookOpen className="w-[18px] h-[18px]" /> },
 ];
 
-/** Thanh icon dọc sát lề trái: chọn nội dung sidebar; bấm lại mục đang mở để thu sidebar */
+/** Vertical icon rail on the left edge: picks the sidebar content; click the active item again to collapse the sidebar */
 export const SideRail: React.FC<{ mode: SidebarMode | null; onChange: (mode: SidebarMode | null) => void }> = ({ mode, onChange }) => (
   <nav className="w-12 shrink-0 border-r border-border bg-surface flex flex-col items-center gap-1 py-2" aria-label="Sidebar">
     {RAIL_ITEMS.map((item) => {
@@ -120,7 +120,7 @@ export const SideRail: React.FC<{ mode: SidebarMode | null; onChange: (mode: Sid
   </nav>
 );
 
-/** Sidebar trái gắn cố định: danh sách thành phần (lọc theo vai trò, xếp theo nhà cung cấp) hoặc blueprints */
+/** Docked left sidebar: component list (filtered by role, grouped by provider) or blueprints */
 export const LibraryPanel: React.FC<{ mode: SidebarMode }> = ({ mode }) => {
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<string>(ALL);
@@ -131,7 +131,7 @@ export const LibraryPanel: React.FC<{ mode: SidebarMode }> = ({ mode }) => {
   const { screenToFlowPosition } = useReactFlow();
   const term = search.trim().toLowerCase();
 
-  // Phím "/" để nhảy vào ô tìm kiếm
+  // Press "/" to jump to the search box
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
@@ -151,7 +151,7 @@ export const LibraryPanel: React.FC<{ mode: SidebarMode }> = ({ mode }) => {
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   const templateCount = TEMPLATES.filter((t) => matchesTemplate(t, term)).length;
 
-  // Lọc theo vai trò, rồi xếp danh sách theo nhà cung cấp (Generic, Open source, AWS...)
+  // Filter by role, then group the list by provider (Generic, Open source, AWS...)
   const groups = useMemo(() => {
     const visible = COMPONENTS.filter((c) => (tab === ALL || c.section === tab) && matchesComponent(c, term));
     return GROUPS.map((group) => ({

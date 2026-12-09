@@ -1,5 +1,5 @@
-// Kịch bản tải: hệ số nhân lên tốc độ (và số user) của mọi traffic source theo thời gian.
-// Thời gian tính từ lúc chọn kịch bản, nên chọn giữa chừng thì kịch bản bắt đầu từ thời điểm đó.
+// Load profiles: a multiplier over time applied to the rate (and user count) of every traffic source.
+// Time is measured from when the profile is selected, so picking one mid-run starts it from that moment.
 
 export type LoadProfileId = 'baseline' | 'morningRamp' | 'flashCrowd' | 'rampThenSpike';
 
@@ -22,7 +22,7 @@ export function isLoadProfileId(value: unknown): value is LoadProfileId {
 
 const lerp = (from: number, to: number, ratio: number) => from + (to - from) * Math.min(1, Math.max(0, ratio));
 
-/** Bậc thang mềm trong riseSeconds để tránh nhảy tức thời */
+/** Smooth step over riseSeconds to avoid an instant jump */
 function step(elapsed: number, at: number, from: number, to: number, riseSeconds = 3): number {
   return lerp(from, to, (elapsed - at) / riseSeconds);
 }

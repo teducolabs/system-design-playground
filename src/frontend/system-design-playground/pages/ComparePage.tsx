@@ -23,7 +23,7 @@ interface PreviewData {
   mark: Mark;
 }
 
-/** Thẻ node chỉ đọc cho màn so sánh; viền màu kèm nhãn chữ cho node thêm/bớt/đổi */
+/** Read-only node card for the compare view; colored border plus text label for added/removed/changed nodes */
 const PreviewNode: React.FC<NodeProps<PreviewData>> = ({ data }) => {
   const { node, mark } = data;
   return (
@@ -136,7 +136,7 @@ interface MetricDef {
   label: string;
   value: (r: RunSummary) => number | null;
   format: (v: number | null) => string;
-  /** true nếu giá trị lớn hơn là tốt hơn */
+  /** true if a larger value is better */
   higherIsBetter: boolean;
 }
 
@@ -150,7 +150,7 @@ const METRICS: MetricDef[] = [
   { label: 'Crashes', value: (r) => r.crashes, format: (v) => (v === null ? '—' : String(v)), higherIsBetter: false },
 ];
 
-/** Chênh lệch tương đối dưới 3% coi như ngang nhau (dao động ngẫu nhiên của mô phỏng) */
+/** Relative differences under 3% count as equal (random simulation noise) */
 function verdict(def: MetricDef, a: number | null, b: number | null): 'better' | 'worse' | 'same' {
   if (a === null || b === null) return 'same';
   const scale = Math.max(Math.abs(a), Math.abs(b), def.label === 'Error rate' ? 0.001 : 1e-9);
@@ -163,7 +163,7 @@ const VERDICT_LABEL = { better: 'Better', worse: 'Worse', same: 'Same' };
 
 const SIM_SECONDS = 60;
 
-/** So sánh hai phiên bản: sơ đồ hai bên, danh sách khác biệt, chạy mô phỏng cả hai với cùng kịch bản và seed */
+/** Compare two versions: side-by-side diagrams, list of differences, simulate both with the same scenario and seed */
 export const ComparePage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const ids = [searchParams.get('scenario1'), searchParams.get('scenario2')];
@@ -205,7 +205,7 @@ export const ComparePage: React.FC = () => {
     if (!diagrams) return;
     setRunning(true);
     setResults(null);
-    // Nhường một khung hình để nút hiện trạng thái đang chạy trước khi engine chiếm luồng chính
+    // Yield one frame so the button shows its running state before the engine takes over the main thread
     setTimeout(() => {
       setResults([runHeadless(diagrams[0], SIM_SECONDS, profile), runHeadless(diagrams[1], SIM_SECONDS, profile)]);
       setRunning(false);

@@ -4,7 +4,7 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Mappings;
 
 /// <summary>
-/// Extension methods để mapping Scenario entity sang DTO
+/// Extension methods to map the Scenario entity to DTOs
 /// </summary>
 public static class ScenarioMappings
 {

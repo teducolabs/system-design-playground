@@ -1,9 +1,9 @@
 // ============================================
-// Mô hình dữ liệu sơ đồ (schema v2) - nguồn duy nhất cho editor, lưu trữ, API và mô phỏng.
-// Backend có bản C# tương ứng: SystemDesign.Domain.Models.DiagramContent
+// Diagram data model (schema v2) - the single source for the editor, storage, API and simulation.
+// The backend has a matching C# version: SystemDesign.Domain.Models.DiagramContent
 //
-// Node chỉ giữ những gì quyết định hành vi: kind + componentId + params (+ zone).
-// Mọi thứ khác (icon, nhóm, mô tả) tra từ catalog theo componentId.
+// A node only holds what determines behavior: kind + componentId + params (+ zone).
+// Everything else (icon, group, description) is looked up from the catalog by componentId.
 // ============================================
 
 import { MarkerType, type Edge, type Node } from 'reactflow';
@@ -29,10 +29,10 @@ export interface Position {
 export interface DiagramNode {
   id: string;
   kind: ComponentKindId;
-  /** Mục trong catalog, ví dụ "aws-rds" */
+  /** Catalog entry, e.g. "aws-rds" */
   componentId: string;
   label: string;
-  /** Đủ mọi tham số theo schema của kind */
+  /** Every parameter defined by the kind's schema */
   params: ParamValues;
   zone?: ZoneId;
   position: Position;
@@ -42,9 +42,9 @@ export interface DiagramEdge {
   id: string;
   source: string;
   target: string;
-  /** Trọng số chia tải khi node nguồn là router / traffic source; mặc định 1 */
+  /** Load-split weight when the source node is a router / traffic source; defaults to 1 */
   weight?: number;
-  /** Độ trễ mạng của kết nối (ms); mặc định 0 */
+  /** Network latency of the connection (ms); defaults to 0 */
   latencyMs?: number;
 }
 
@@ -54,7 +54,7 @@ export interface Diagram {
   edges: DiagramEdge[];
 }
 
-/** Dữ liệu gắn vào node React Flow */
+/** Data attached to a React Flow node */
 export interface NodeData {
   kind: ComponentKindId;
   componentId: string;
@@ -73,7 +73,7 @@ export type FlowEdge = Edge<EdgeData>;
 
 export const NODE_TYPE = 'component';
 export const EDGE_TYPE = 'flow';
-/** Mũi tên ở đầu cung request */
+/** Arrow at the end of a request edge */
 export const EDGE_MARKER = { type: MarkerType.ArrowClosed, width: 16, height: 16, color: '#94a3b8' };
 
 export function emptyDiagram(): Diagram {
@@ -88,7 +88,7 @@ export function edgeId(source: string, target: string): string {
   return `edge_${source}__${target}`;
 }
 
-/** Tạo node mới từ một mục catalog */
+/** Create a new node from a catalog entry */
 export function createNode(component: CatalogComponent, position: Position, id = newNodeId()): DiagramNode {
   return {
     id,
@@ -100,13 +100,13 @@ export function createNode(component: CatalogComponent, position: Position, id =
   };
 }
 
-/** Mục catalog của node; rơi về mục basics nếu componentId không còn trong catalog */
+/** Catalog entry for a node; falls back to the basics entry if componentId is no longer in the catalog */
 export function componentOf(node: Pick<NodeData, 'kind' | 'componentId'>): CatalogComponent {
   const component = findComponent(node.componentId);
   return component && component.kind === node.kind ? component : getBasicComponent(node.kind);
 }
 
-// ---------- Chuyển đổi React Flow <-> Diagram ----------
+// ---------- React Flow <-> Diagram conversion ----------
 
 export function toFlowNode(node: DiagramNode): FlowNode {
   return {
@@ -159,9 +159,9 @@ export function fromFlow(nodes: FlowNode[], edges: FlowEdge[]): Diagram {
   };
 }
 
-// ---------- Đọc dữ liệu từ ngoài (API, localStorage, file, phiên bản cũ) ----------
+// ---------- Reading external data (API, localStorage, file, old versions) ----------
 
-/** Từ khoá -> kind cho sơ đồ định dạng cũ (chưa có kind), xét theo thứ tự cụ thể trước */
+/** Keyword -> kind for legacy diagrams (no kind yet), checked in order, most specific first */
 const KIND_KEYWORDS: Array<[RegExp, ComponentKindId]> = [
   [/\b(kafka|kinesis|event ?hubs?|event ?stream|pulsar|redpanda)\b/, 'eventStream'],
   [/\b(sns|pub\/?sub|eventbridge|event ?grid|nats|topic)\b/, 'pubSub'],
@@ -193,7 +193,7 @@ const KIND_BY_LEGACY_CATEGORY: Record<string, ComponentKindId> = {
   middleware: 'cache',
 };
 
-/** Đoán kind từ nhãn, công nghệ và nhóm của node định dạng cũ */
+/** Guess the kind from a legacy node's label, technology and group */
 export function inferKind(label: unknown, technologies: unknown, category: unknown): ComponentKindId {
   const texts = [label, ...(Array.isArray(technologies) ? technologies : [])];
   for (const text of texts) {
@@ -215,7 +215,7 @@ const asNumber = (value: unknown): number | undefined =>
 function parseNode(raw: unknown, index: number): DiagramNode | null {
   const node = asRecord(raw);
   if (typeof node.id !== 'string' || !node.id) return null;
-  // Định dạng cũ để thuộc tính trong "metadata" (API) hoặc "data" (React Flow)
+  // The legacy format kept properties in "metadata" (API) or "data" (React Flow)
   const legacy = { ...asRecord(node.data), ...asRecord(node.metadata) };
   const source = { ...legacy, ...node };
 
@@ -225,7 +225,7 @@ function parseNode(raw: unknown, index: number): DiagramNode | null {
     : byId?.kind ?? inferKind(source.label, source.technologies, source.category);
   const component = byId && byId.kind === kind ? byId : getBasicComponent(kind);
 
-  // Số instance ở định dạng cũ ánh xạ sang tham số tương ứng
+  // Legacy instance counts map to the corresponding parameter
   const legacyHints: Record<string, number> = {};
   const instanceCount = asNumber(asRecord(source.props).instanceCount);
   if (instanceCount && instanceCount >= 1) {
@@ -263,8 +263,8 @@ function parseEdge(raw: unknown, nodeIds: Set<string>): DiagramEdge | null {
 }
 
 /**
- * Đọc sơ đồ từ JSON bất kỳ phiên bản nào (v2, định dạng cũ có metadata, hoặc chuỗi JSON).
- * Không ném lỗi với dữ liệu hỏng từng phần: bỏ node/cạnh không đọc được, giữ phần còn lại.
+ * Read a diagram from JSON of any version (v2, legacy format with metadata, or a JSON string).
+ * Does not throw on partially corrupt data: skips unreadable nodes/edges and keeps the rest.
  */
 export function parseDiagram(input: unknown): Diagram {
   let raw = input;
@@ -288,7 +288,7 @@ export function parseDiagram(input: unknown): Diagram {
   return { schemaVersion: DIAGRAM_SCHEMA_VERSION, nodes: uniqueNodes, edges: uniqueEdges };
 }
 
-/** Sơ đồ khởi đầu khi mở editor trống: Users → Load balancer → Server → Database */
+/** Starter diagram when opening an empty editor: Users → Load balancer → Server → Database */
 export function starterDiagram(): Diagram {
   const make = (id: string, componentId: string, x: number, y = 0) => {
     const component = findComponent(componentId) ?? getBasicComponent('server');
@@ -303,7 +303,7 @@ export function starterDiagram(): Diagram {
   return { schemaVersion: DIAGRAM_SCHEMA_VERSION, nodes, edges };
 }
 
-/** Tên kiểu hành vi để hiển thị, ví dụ "Relational DB" */
+/** Display name of the behavior kind, e.g. "Relational DB" */
 export function kindLabel(kind: ComponentKindId): string {
   return getKind(kind).label;
 }

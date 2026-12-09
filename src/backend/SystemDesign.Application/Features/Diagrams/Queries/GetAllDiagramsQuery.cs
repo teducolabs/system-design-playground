@@ -8,12 +8,12 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Diagrams.Queries;
 
 /// <summary>
-/// Query để lấy tất cả diagrams
+/// Query to get all diagrams
 /// </summary>
 public sealed record GetAllDiagramsQuery() : IRequest<Result<IEnumerable<DiagramDto>>>;
 
 /// <summary>
-/// Handler xử lý GetAllDiagramsQuery
+/// Handler for GetAllDiagramsQuery
 /// </summary>
 public sealed class GetAllDiagramsHandler(IRepository<Diagram> repository) 
     : IRequestHandler<GetAllDiagramsQuery, Result<IEnumerable<DiagramDto>>>
@@ -31,7 +31,7 @@ public sealed class GetAllDiagramsHandler(IRepository<Diagram> repository)
         }
         catch (Exception ex)
         {
-            return Result<IEnumerable<DiagramDto>>.Failure($"Lỗi khi lấy danh sách diagram: {ex.Message}");
+            return Result<IEnumerable<DiagramDto>>.Failure($"Error getting diagrams: {ex.Message}");
         }
     }
 }

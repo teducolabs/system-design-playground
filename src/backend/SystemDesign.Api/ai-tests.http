@@ -3,15 +3,15 @@
 @host = https://localhost:7001
 
 ###
-# GET /api/ai/test - Test với câu hỏi mặc định
+# GET /api/ai/test - Test with the default question
 GET {{host}}/api/ai/test
 
 ###
-# GET /api/ai/test - Test với câu hỏi custom
+# GET /api/ai/test - Test with a custom question
 GET {{host}}/api/ai/test?question=What is Clean Architecture in .NET?
 
 ###
-# POST /api/ai/chat - Chat với custom prompts
+# POST /api/ai/chat - Chat with custom prompts
 POST {{host}}/api/ai/chat
 Content-Type: application/json
 
@@ -21,7 +21,7 @@ Content-Type: application/json
 }
 
 ###
-# POST /api/ai/chat - Chat về Minimal API
+# POST /api/ai/chat - Chat about Minimal API
 POST {{host}}/api/ai/chat
 Content-Type: application/json
 

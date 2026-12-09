@@ -1,6 +1,6 @@
 // ============================================
-// Kiểu dữ liệu cho engine mô phỏng theo thời gian.
-// Engine chạy trong Web Worker nên mọi kiểu ở đây phải serialize được (structured clone).
+// Data types for the time-based simulation engine.
+// The engine runs in a Web Worker, so every type here must be serializable (structured clone).
 // ============================================
 
 import type { ComponentKindId, ParamValues } from '../catalog/types';
@@ -11,13 +11,13 @@ export type { LoadProfileId } from './loadProfiles';
 export const ZONES = ['a', 'b', 'c'] as const;
 export type ZoneId = (typeof ZONES)[number];
 
-/** Lỗi do người dùng chủ động chèn vào node (UI ở bước 4) */
+/** Faults deliberately injected into a node by the user (UI in step 4) */
 export interface NodeFaults {
-  /** Node ngừng hoạt động cho tới khi bỏ cờ */
+  /** Node is down until the flag is cleared */
   killed?: boolean;
-  /** Cộng thêm độ trễ cho mỗi request (ms) */
+  /** Extra latency added to each request (ms) */
   addedLatencyMs?: number;
-  /** Tỉ lệ request thất bại thêm (0..1) */
+  /** Additional request failure rate (0..1) */
   failRate?: number;
 }
 
@@ -25,10 +25,10 @@ export interface SimNodeInput {
   id: string;
   kind: ComponentKindId;
   label: string;
-  /** Đủ mọi tham số theo schema của kind (đã qua resolveParams) */
+  /** All parameters per the kind's schema (already passed through resolveParams) */
   params: ParamValues;
   faults?: NodeFaults;
-  /** Availability zone; zone outage làm mọi node trong zone ngừng hoạt động */
+  /** Availability zone; a zone outage takes down every node in the zone */
   zone?: ZoneId;
 }
 
@@ -36,9 +36,9 @@ export interface SimEdgeInput {
   id: string;
   source: string;
   target: string;
-  /** Trọng số chia tải khi node nguồn là router hoặc traffic source */
+  /** Load-split weight when the source node is a router or traffic source */
   weight: number;
-  /** Độ trễ mạng của kết nối (ms) */
+  /** Network latency of the connection (ms) */
   latencyMs: number;
 }
 
@@ -47,7 +47,7 @@ export interface SimGraph {
   edges: SimEdgeInput[];
 }
 
-/** Sự cố hoặc thay đổi xảy ra tại một thời điểm mô phỏng (dùng cho template có kịch bản) */
+/** An incident or change that happens at a simulated time (used by scripted templates) */
 export type ScriptedAction = { at: number; label: string } & (
   | { type: 'kill' | 'restore'; nodeId: string }
   | { type: 'flushCache'; nodeId: string }
@@ -58,11 +58,11 @@ export type ScriptedAction = { at: number; label: string } & (
 );
 
 export interface SimOptions {
-  /** Cùng seed + cùng sơ đồ => cùng kết quả */
+  /** Same seed + same diagram => same result */
   seed: number;
   loadProfile?: LoadProfileId;
   failedZones?: ZoneId[];
-  /** Các sự cố chạy theo giờ mô phỏng, tính từ lúc bắt đầu */
+  /** Incidents scheduled on simulated time, measured from the start */
   script?: ScriptedAction[];
 }
 
@@ -80,9 +80,9 @@ export type SimEventKind =
   | 'script';
 
 export interface SimEvent {
-  /** Tăng dần trong một lần chạy */
+  /** Increases monotonically within a run */
   id: number;
-  /** Thời điểm mô phỏng (giây) */
+  /** Simulated time (seconds) */
   t: number;
   kind: SimEventKind;
   severity: 'info' | 'warning' | 'critical';
@@ -94,84 +94,84 @@ export type NodeLiveStatus = 'idle' | 'healthy' | 'warning' | 'critical' | 'down
 
 export interface NodeLiveStats {
   status: NodeLiveStatus;
-  /** Cảnh báo ngắn hiển thị trên node, ví dụ "CPU saturated — queueing" */
+  /** Short warning shown on the node, e.g. "CPU saturated — queueing" */
   alert: string | null;
-  /** Request đến mỗi giây */
+  /** Incoming requests per second */
   inRps: number;
-  /** Request xử lý thành công mỗi giây */
+  /** Successfully processed requests per second */
   okRps: number;
-  /** Request lỗi mỗi giây (từ chối, rơi, thất bại) */
+  /** Failed requests per second (rejected, dropped, errored) */
   errRps: number;
-  /** Mức dùng tài nguyên chính, 0..1 */
+  /** Primary resource utilization, 0..1 */
   utilization: number;
-  /** Tên tài nguyên chính: CPU, Connections, Rate limit, Depth... */
+  /** Primary resource name: CPU, Connections, Rate limit, Depth... */
   utilizationLabel: string;
-  /** Số request đang chờ trong hàng đợi của node */
+  /** Number of requests waiting in the node's queue */
   queue: number;
-  /** Độ trễ riêng của node: chờ + xử lý (ms), chưa gồm node phía sau */
+  /** The node's own latency: wait + processing (ms), excluding downstream nodes */
   latencyMs: number;
   memoryMb?: number;
   memoryLimitMb?: number;
   instances?: number;
   pendingInstances?: number;
-  /** Với queue/stream: số message tồn đọng */
+  /** For queues/streams: number of backlogged messages */
   backlog?: number;
 }
 
 export interface EdgeLiveStats {
-  /** Request (hoặc message) đi qua kết nối mỗi giây */
+  /** Requests (or messages) flowing through the connection per second */
   rps: number;
-  /** Response thành công trả về theo chiều ngược lại mỗi giây; 0 với kết nối bất đồng bộ */
+  /** Successful responses flowing back per second; 0 for async connections */
   responseRps: number;
-  /** Kết nối từ queue/topic/stream tới consumer: không có response */
+  /** Connection from a queue/topic/stream to a consumer: no response */
   async: boolean;
 }
 
 export interface GlobalLiveStats {
-  /** Request thành công mỗi giây ở phía client */
+  /** Successful requests per second on the client side */
   throughput: number;
-  /** Request client gửi mỗi giây */
+  /** Requests sent by clients per second */
   offered: number;
-  /** Tỉ lệ lỗi phía client, gồm cả timeout (0..1) */
+  /** Client-side error rate, including timeouts (0..1) */
   errorRate: number;
   avgLatencyMs: number | null;
   p50LatencyMs: number | null;
   p95LatencyMs: number | null;
   p99LatencyMs: number | null;
-  /** Số request đang được xử lý trong hệ thống */
+  /** Number of requests in flight in the system */
   inFlight: number;
 }
 
-/** Giá trị theo thời gian của một node, gọn để gửi nhiều điểm mỗi giây */
+/** A node's time-series values, compact enough to send many points per second */
 export interface NodeSeriesValue {
-  /** Mức dùng tài nguyên chính, 0..1 */
+  /** Primary resource utilization, 0..1 */
   u: number;
-  /** Bộ nhớ đã dùng / giới hạn, 0..1 (chỉ node có mô hình bộ nhớ) */
+  /** Memory used / limit, 0..1 (only nodes with a memory model) */
   m?: number;
 }
 
 export interface SeriesPoint extends GlobalLiveStats {
-  /** Thời điểm mô phỏng (giây) */
+  /** Simulated time (seconds) */
   t: number;
-  /** Theo id node; không gồm traffic source */
+  /** Keyed by node id; excludes traffic sources */
   nodes: Record<string, NodeSeriesValue>;
 }
 
 export interface SimSnapshot {
-  /** Thời gian mô phỏng đã trôi (giây) */
+  /** Elapsed simulated time (seconds) */
   time: number;
   global: GlobalLiveStats;
   nodes: Record<string, NodeLiveStats>;
   edges: Record<string, EdgeLiveStats>;
-  /** Số traffic source trong sơ đồ; 0 nghĩa là không có gì để chạy */
+  /** Number of traffic sources in the diagram; 0 means there is nothing to run */
   sourceCount: number;
   loadProfile: LoadProfileId;
-  /** Hệ số tải hiện tại của kịch bản */
+  /** Current load multiplier of the load profile */
   loadMultiplier: number;
   failedZones: ZoneId[];
 }
 
-// ---------- Giao thức với worker ----------
+// ---------- Worker protocol ----------
 
 export type WorkerRequest =
   | { type: 'load'; graph: SimGraph; options: SimOptions }

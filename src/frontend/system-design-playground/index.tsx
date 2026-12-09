@@ -7,7 +7,7 @@ import { validateCatalog } from './catalog';
 if (import.meta.env.DEV) {
   const catalogErrors = validateCatalog();
   if (catalogErrors.length > 0) {
-    console.error('[catalog] Dữ liệu catalog không nhất quán:', catalogErrors);
+    console.error('[catalog] Inconsistent catalog data:', catalogErrors);
   }
 }
 

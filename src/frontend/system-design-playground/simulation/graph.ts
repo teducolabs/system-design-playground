@@ -2,8 +2,8 @@ import type { FlowEdge, FlowNode } from '../diagram/model';
 import type { NodeFaults, SimGraph } from './types';
 
 /**
- * Chuyển sơ đồ trong store sang đầu vào cho engine.
- * Chỉ giữ những gì ảnh hưởng tới mô phỏng (kind, params, zone, cạnh), bỏ vị trí và trạng thái hiển thị.
+ * Convert the diagram in the store into engine input.
+ * Keeps only what affects the simulation (kind, params, zone, edges); drops positions and display state.
  */
 export function buildSimGraph(nodes: FlowNode[], edges: FlowEdge[], faults: Record<string, NodeFaults> = {}): SimGraph {
   const ids = new Set(nodes.map((node) => node.id));
@@ -28,7 +28,7 @@ export function buildSimGraph(nodes: FlowNode[], edges: FlowEdge[], faults: Reco
   };
 }
 
-/** Khoá so sánh: đổi vị trí node hay chọn node không làm khoá đổi, nên không gửi lại cho worker */
+/** Comparison key: moving or selecting a node doesn't change it, so nothing is resent to the worker */
 export function graphKey(graph: SimGraph): string {
   return JSON.stringify(graph);
 }

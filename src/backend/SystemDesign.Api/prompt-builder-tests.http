@@ -1,10 +1,10 @@
 ### Test PromptBuilder & AI Analysis Endpoints
-### Các endpoint sử dụng PromptBuilder để phân tích kiến trúc hệ thống
+### Endpoints that use PromptBuilder to analyze the system architecture
 
 @baseUrl = http://localhost:5000
 @apiUrl = {{baseUrl}}/api/ai
 
-### 1. Phân tích kiến trúc tổng thể
+### 1. Overall architecture analysis
 POST {{apiUrl}}/analyze-architecture
 Content-Type: application/json
 
@@ -163,7 +163,7 @@ Content-Type: application/json
 
 ###
 
-### 2. Đề xuất cải thiện Performance
+### 2. Suggest performance improvements
 POST {{apiUrl}}/suggest-performance
 Content-Type: application/json
 
@@ -220,7 +220,7 @@ Content-Type: application/json
 
 ###
 
-### 3. Phát hiện vấn đề bảo mật
+### 3. Detect security issues
 POST {{apiUrl}}/detect-security-issues
 Content-Type: application/json
 
@@ -270,7 +270,7 @@ Content-Type: application/json
 
 ###
 
-### 4. Tạo tài liệu kiến trúc
+### 4. Generate architecture documentation
 POST {{apiUrl}}/generate-documentation
 Content-Type: application/json
 
@@ -349,7 +349,7 @@ Content-Type: application/json
 
 ###
 
-### 5. So sánh với Design Patterns
+### 5. Compare with design patterns
 POST {{apiUrl}}/compare-patterns
 Content-Type: application/json
 
@@ -439,7 +439,7 @@ Content-Type: application/json
 
 ###
 
-### 6. Ước tính chi phí vận hành
+### 6. Estimate operating cost
 POST {{apiUrl}}/estimate-cost
 Content-Type: application/json
 

@@ -3,19 +3,19 @@ import type { Diagram, DiagramNode } from '../diagram/model';
 import { kindLabel } from '../diagram/model';
 
 // ============================================
-// Sinh script k6 từ sơ đồ: mỗi traffic source thành một scenario "arrival rate"
-// (tốc độ = Rate, số VU tối đa = Users, timeout = Client timeout), bắn vào node đầu tiên nó nối tới.
-// Kịch bản tải của mô phỏng được chuyển thành các stage của ramping-arrival-rate.
-// URL thật lấy từ biến môi trường BASE_URL khi chạy k6; mỗi entry có biến riêng để trỏ khác nhau.
+// Generate a k6 script from the diagram: each traffic source becomes an "arrival rate" scenario
+// (rate = Rate, max VUs = Users, timeout = Client timeout), hitting the first node it connects to.
+// The simulation's load profile is converted into ramping-arrival-rate stages.
+// The real URL comes from the BASE_URL environment variable when running k6; each entry has its own variable so it can point elsewhere.
 // ============================================
 
 export interface K6ExportOptions {
-  /** Thời lượng chạy với kịch bản Baseline (giây) */
+  /** Run duration with the Baseline load profile (seconds) */
   durationSeconds?: number;
   loadProfile?: LoadProfileId;
-  /** Ngưỡng p95 cho threshold, ví dụ lấy từ mô phỏng; bỏ trống thì không đặt */
+  /** p95 threshold, e.g. taken from the simulation; leave empty to skip */
   p95ThresholdMs?: number;
-  /** Ngưỡng tỉ lệ lỗi cho threshold (0..1) */
+  /** Error-rate threshold (0..1) */
   maxErrorRate?: number;
 }
 
@@ -30,7 +30,7 @@ export interface K6Target {
   timeoutMs: number;
 }
 
-/** Thời lượng mặc định của từng kịch bản tải, đủ để thấy hết hình dạng */
+/** Default duration of each load profile, long enough to show its full shape */
 const PROFILE_SECONDS: Record<LoadProfileId, number> = {
   baseline: 60,
   morningRamp: 150,
@@ -45,7 +45,7 @@ const identifier = (text: string) =>
     .replace(/^_+|_+$/g, '')
     .toLowerCase() || 'entry';
 
-/** Các cặp (traffic source → node đầu tiên nó gọi) */
+/** Pairs of (traffic source → first node it calls) */
 export function findTargets(diagram: Diagram): K6Target[] {
   const byId = new Map(diagram.nodes.map((n) => [n.id, n]));
   const used = new Set<string>();
@@ -64,7 +64,7 @@ export function findTargets(diagram: Diagram): K6Target[] {
 }
 
 function describeTarget(scenario: string, source: DiagramNode, target: DiagramNode, fanOut: number): K6Target {
-  // Source chia đều tải cho các node nó nối tới (giống mô phỏng khi weight bằng nhau)
+  // A source splits load evenly across the nodes it connects to (same as the simulation with equal weights)
   const share = 1 / Math.max(fanOut, 1);
   return {
     scenario,
@@ -78,7 +78,7 @@ function describeTarget(scenario: string, source: DiagramNode, target: DiagramNo
   };
 }
 
-/** Stage ramping-arrival-rate mỗi 10 s theo hệ số của kịch bản tải */
+/** ramping-arrival-rate stages every 10 s following the load profile's multiplier */
 function stages(rate: number, profile: LoadProfileId, seconds: number): { duration: string; target: number }[] {
   const step = 10;
   const result: { duration: string; target: number }[] = [];
@@ -102,7 +102,7 @@ export function exportToK6(diagram: Diagram, options: K6ExportOptions = {}): str
       exec: 'hit',
       timeUnit: '1s',
       preAllocatedVUs: Math.min(target.maxVUs, Math.max(1, Math.ceil(target.rate / 10))),
-      // Số VU tối đa = số user của source: giống mô phỏng, tải là vòng kín nên không vượt quá số user
+      // Max VUs = the source's user count: like the simulation, load is closed-loop so it never exceeds the user count
       maxVUs: target.maxVUs,
       env: { TARGET_URL_VAR: target.envVar, TIMEOUT: `${target.timeoutMs}ms` },
       tags: { entry: target.scenario },

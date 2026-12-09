@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <!-- AddIdentity, SignInManager... có sẵn trong shared framework; không dùng package Microsoft.AspNetCore.Identity 2.2 cũ -->
+    <!-- AddIdentity, SignInManager... come with the shared framework; do not use the old Microsoft.AspNetCore.Identity 2.2 package -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

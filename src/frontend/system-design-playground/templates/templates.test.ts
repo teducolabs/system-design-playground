@@ -7,7 +7,7 @@ import { SimulationEngine, TICK_SECONDS } from '../simulation/engine';
 import type { SimEvent, SimSnapshot } from '../simulation/types';
 
 interface Run {
-  /** Snapshot ở mỗi giây mô phỏng, index = giây */
+  /** Snapshot at each simulated second, index = second */
   at: SimSnapshot[];
   events: SimEvent[];
 }
@@ -31,7 +31,7 @@ const eventsOf = (run: Run, kind: SimEvent['kind'], nodeId?: string) =>
   run.events.filter((e) => e.kind === kind && (nodeId === undefined || e.nodeId === nodeId));
 
 describe('templates', () => {
-  it('có 9 template, id không trùng, mọi node dùng thành phần có trong catalog', () => {
+  it('has 9 templates with unique ids, and every node uses a component from the catalog', () => {
     expect(TEMPLATES).toHaveLength(9);
     expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
     for (const template of TEMPLATES) {
@@ -49,7 +49,7 @@ describe('templates', () => {
     }
   });
 
-  it('tham số ghi đè giữ nguyên sau khi dựng sơ đồ', () => {
+  it('parameter overrides are preserved after building the diagram', () => {
     const template = TEMPLATES.find((t) => t.id === 'cached-web-app')!;
     const diagram = buildTemplateDiagram(template);
     const db = diagram.nodes.find((n) => n.id === 'db')!;
@@ -58,7 +58,7 @@ describe('templates', () => {
     expect(db.label).toBe('RDS PostgreSQL');
   });
 
-  it('side project: CPU bão hoà rồi crash vì hết bộ nhớ, sau đó tự khởi động lại', () => {
+  it('side project: CPU saturates, then crashes from out of memory, then restarts automatically', () => {
     const run = runTemplate('side-project');
     expect(run.at[50].nodes.app.status).toBe('healthy');
     expect(run.at[100].nodes.app.alert).toBe('CPU saturated — queueing');
@@ -66,7 +66,7 @@ describe('templates', () => {
     expect(eventsOf(run, 'restart', 'app').length).toBeGreaterThan(0);
   });
 
-  it('small startup: database là nút thắt, app server không quá tải', () => {
+  it('small startup: database is the bottleneck, app server is not overloaded', () => {
     const run = runTemplate('small-startup');
     expect(run.at[40].global.errorRate).toBeLessThan(0.001);
     expect(eventsOf(run, 'overload', 'db')).toHaveLength(1);
@@ -74,7 +74,7 @@ describe('templates', () => {
     expect(run.at[150].nodes.app1.status).not.toBe('critical');
   });
 
-  it('cached web app: cache bị xoá thì database quá tải, cache ấm lại thì hồi phục', () => {
+  it('cached web app: database overloads when the cache is flushed, recovers once the cache warms up', () => {
     const run = runTemplate('cached-web-app');
     expect(run.at[55].nodes.db.utilization).toBeLessThan(0.4);
     const overload = eventsOf(run, 'overload', 'db');
@@ -85,7 +85,7 @@ describe('templates', () => {
     expect(run.at[140].global.errorRate).toBeLessThan(0.01);
   });
 
-  it('read-heavy: zone A sập dồn tải sang zone B, scale out rồi hồi phục', () => {
+  it('read-heavy: zone A outage shifts load to zone B, which scales out and recovers', () => {
     const run = runTemplate('read-heavy-multi-az');
     expect(run.at[30].global.errorRate).toBeLessThan(0.001);
     expect(run.at[50].nodes['asg-a'].status).toBe('down');
@@ -95,7 +95,7 @@ describe('templates', () => {
     expect(run.at[170].global.p95LatencyMs!).toBeLessThan(300);
   });
 
-  it('async pipeline: API không chậm khi tải gấp 5, backlog tăng rồi xả hết', () => {
+  it('async pipeline: API stays fast under 5x load, backlog grows then drains', () => {
     const run = runTemplate('async-pipeline');
     expect(run.at[45].global.p95LatencyMs!).toBeLessThan(run.at[15].global.p95LatencyMs! * 1.5);
     expect(Math.max(...run.at.map((s) => s.global.errorRate))).toBeLessThan(0.01);
@@ -103,7 +103,7 @@ describe('templates', () => {
     expect(run.at[115].nodes.queue.backlog!).toBeLessThan(50);
   });
 
-  it('event-driven: indexer chết thì lag tăng, inventory và orders không ảnh hưởng', () => {
+  it('event-driven: lag grows when the indexer dies, inventory and orders are unaffected', () => {
     const run = runTemplate('event-driven-microservices');
     expect(run.at[40].nodes.kafka.backlog!).toBeLessThan(100);
     expect(run.at[79].nodes.kafka.backlog!).toBeGreaterThan(5000);
@@ -112,14 +112,14 @@ describe('templates', () => {
     expect(run.at[148].nodes.kafka.backlog!).toBeLessThan(100);
   });
 
-  it('serverless edge: function scale theo, database thì không', () => {
+  it('serverless edge: functions scale with load, the database does not', () => {
     const run = runTemplate('serverless-edge');
     expect(run.at[40].nodes.db.status).toBe('critical');
     expect(run.at[40].nodes.fn.status).not.toBe('critical');
     expect(run.at[80].nodes.db.status).toBe('healthy');
   });
 
-  it('rate-limited API: gateway trả 429 khi spike, backend vẫn khoẻ', () => {
+  it('rate-limited API: gateway returns 429 during the spike, backend stays healthy', () => {
     const run = runTemplate('rate-limited-api');
     expect(eventsOf(run, 'overload', 'gw').length).toBeGreaterThan(0);
     expect(run.at[68].global.errorRate).toBeGreaterThan(0.1);
@@ -128,7 +128,7 @@ describe('templates', () => {
     }
   });
 
-  it('slow dependency: Stripe chậm làm checkout lần lượt crash, hồi phục sau khi Stripe bình thường', () => {
+  it('slow dependency: slow Stripe crashes checkout instances one by one, recovers once Stripe is back to normal', () => {
     const run = runTemplate('slow-dependency');
     const crashes = eventsOf(run, 'crash');
     expect(crashes[0].nodeId).toBe('checkout1');

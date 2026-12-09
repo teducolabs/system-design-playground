@@ -8,7 +8,7 @@ using SystemDesign.Application.Features.Diagrams.Queries;
 namespace SystemDesign.Api.Endpoints;
 
 /// <summary>
-/// Extension methods để map Diagram endpoints
+/// Extension methods to map Diagram endpoints
 /// </summary>
 public static class DiagramEndpoints
 {
@@ -17,10 +17,10 @@ public static class DiagramEndpoints
         var group = app.MapGroup("/api/diagrams")
             .WithTags("Diagrams");
 
-        // POST /api/diagrams - Tạo diagram mới
+        // POST /api/diagrams - Create a new diagram
         group.MapPost("/", [Authorize] async (CreateDiagramDto dto, HttpContext context, IMediator mediator, CancellationToken ct) =>
         {
-            // Lấy userId từ JWT claims
+            // Get userId from JWT claims
             var userId = context.User.GetUserId();
             if (string.IsNullOrEmpty(userId))
             {
@@ -34,26 +34,26 @@ public static class DiagramEndpoints
                 : Results.BadRequest(new { error = result.Error });
         })
         .WithName("CreateDiagram")
-        .WithSummary("Tạo diagram mới")
+        .WithSummary("Create a new diagram")
         .RequireAuthorization();
 
-        // GET /api/diagrams - Lấy diagrams của user đang login (với optional search)
+        // GET /api/diagrams - Get the logged-in user's diagrams (with optional search)
         group.MapGet("/", [Authorize] async (string? search, HttpContext context, IMediator mediator, CancellationToken ct) =>
         {
-            // Lấy userId từ JWT claims
+            // Get userId from JWT claims
             var userId = context.User.GetUserId();
             if (string.IsNullOrEmpty(userId))
             {
                 return Results.Unauthorized();
             }
 
-            // Luôn filter theo userId của user đang login
+            // Always filter by the logged-in user's userId
             if (!string.IsNullOrWhiteSpace(search))
             {
                 var query = new SearchDiagramsByNameQuery(search);
                 var result = await mediator.Send(query, ct);
 
-                // Filter kết quả theo ownerId
+                // Filter results by ownerId
                 if (result.IsSuccess && result.Value != null)
                 {
                     var filteredDiagrams = result.Value.Where(d => d.OwnerId == userId).ToList();
@@ -74,10 +74,10 @@ public static class DiagramEndpoints
             }
         })
         .WithName("GetAllDiagrams")
-        .WithSummary("Lấy diagrams của user đang login (với optional search theo name)")
+        .WithSummary("Get the logged-in user's diagrams (with optional search by name)")
         .RequireAuthorization();
 
-        // GET /api/diagrams/{id} - Lấy diagram theo ID (kiểm tra ownership)
+        // GET /api/diagrams/{id} - Get diagram by ID (checks ownership)
         group.MapGet("/{id:guid}", [Authorize] async (Guid id, HttpContext context, IMediator mediator, CancellationToken ct) =>
         {
             var userId = context.User.GetUserId();
@@ -94,7 +94,7 @@ public static class DiagramEndpoints
                 return Results.NotFound(new { error = result.Error });
             }
 
-            // Kiểm tra ownership
+            // Check ownership
             if (result.Value?.OwnerId != userId)
             {
                 return Results.Forbid();
@@ -103,10 +103,10 @@ public static class DiagramEndpoints
             return Results.Ok(result.Value);
         })
         .WithName("GetDiagramById")
-        .WithSummary("Lấy diagram theo ID (chỉ owner)")
+        .WithSummary("Get diagram by ID (owner only)")
         .RequireAuthorization();
 
-        // PUT /api/diagrams/{id} - Cập nhật diagram (kiểm tra ownership)
+        // PUT /api/diagrams/{id} - Update diagram (checks ownership)
         group.MapPut("/{id:guid}", [Authorize] async (Guid id, UpdateDiagramDto dto, HttpContext context, IMediator mediator, CancellationToken ct) =>
         {
             var userId = context.User.GetUserId();
@@ -115,7 +115,7 @@ public static class DiagramEndpoints
                 return Results.Unauthorized();
             }
 
-            // Kiểm tra ownership trước khi update
+            // Check ownership before updating
             var getQuery = new GetDiagramByIdQuery(id);
             var getResult = await mediator.Send(getQuery, ct);
 
@@ -129,7 +129,7 @@ public static class DiagramEndpoints
                 return Results.Forbid();
             }
 
-            // Thực hiện update
+            // Perform the update
             var command = new UpdateDiagramCommand(id, dto.Name, dto.Description, dto.JsonData);
             var result = await mediator.Send(command, ct);
             return result.IsSuccess
@@ -137,10 +137,10 @@ public static class DiagramEndpoints
                 : Results.NotFound(new { error = result.Error });
         })
         .WithName("UpdateDiagram")
-        .WithSummary("Cập nhật diagram (chỉ owner)")
+        .WithSummary("Update diagram (owner only)")
         .RequireAuthorization();
 
-        // DELETE /api/diagrams/{id} - Xóa diagram (soft delete, kiểm tra ownership)
+        // DELETE /api/diagrams/{id} - Delete diagram (soft delete, checks ownership)
         group.MapDelete("/{id:guid}", [Authorize] async (Guid id, HttpContext context, IMediator mediator, CancellationToken ct) =>
         {
             var userId = context.User.GetUserId();
@@ -149,7 +149,7 @@ public static class DiagramEndpoints
                 return Results.Unauthorized();
             }
 
-            // Kiểm tra ownership trước khi delete
+            // Check ownership before deleting
             var getQuery = new GetDiagramByIdQuery(id);
             var getResult = await mediator.Send(getQuery, ct);
 
@@ -163,7 +163,7 @@ public static class DiagramEndpoints
                 return Results.Forbid();
             }
 
-            // Thực hiện delete
+            // Perform the delete
             var command = new DeleteDiagramCommand(id);
             var result = await mediator.Send(command, ct);
             return result.IsSuccess
@@ -171,7 +171,7 @@ public static class DiagramEndpoints
                 : Results.NotFound(new { error = result.Error });
         })
         .WithName("DeleteDiagram")
-        .WithSummary("Xóa diagram (soft delete, chỉ owner)")
+        .WithSummary("Delete diagram (soft delete, owner only)")
         .RequireAuthorization();
 
         return app;

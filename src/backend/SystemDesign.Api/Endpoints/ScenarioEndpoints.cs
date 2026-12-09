@@ -6,7 +6,7 @@ using SystemDesign.Application.Features.Scenarios.Queries;
 namespace SystemDesign.Api.Endpoints;
 
 /// <summary>
-/// Extension methods để map Scenario endpoints
+/// Extension methods to map Scenario endpoints
 /// </summary>
 public static class ScenarioEndpoints
 {
@@ -15,7 +15,7 @@ public static class ScenarioEndpoints
         var group = app.MapGroup("/api/scenarios")
             .WithTags("Scenarios");
 
-        // POST /api/diagrams/{diagramId}/scenarios - Lưu scenario mới cho một diagram
+        // POST /api/diagrams/{diagramId}/scenarios - Save a new scenario for a diagram
         app.MapPost("/api/diagrams/{diagramId:guid}/scenarios", 
             async (Guid diagramId, CreateScenarioDto dto, IMediator mediator, CancellationToken ct) =>
         {
@@ -35,9 +35,9 @@ public static class ScenarioEndpoints
                 : Results.BadRequest(new { error = result.Error });
         })
         .WithName("CreateScenario")
-        .WithSummary("Tạo scenario mới cho một diagram");
+        .WithSummary("Create a new scenario for a diagram");
 
-        // GET /api/diagrams/{diagramId}/scenarios - Lấy tất cả scenarios của một diagram
+        // GET /api/diagrams/{diagramId}/scenarios - Get all scenarios of a diagram
         app.MapGet("/api/diagrams/{diagramId:guid}/scenarios", 
             async (Guid diagramId, IMediator mediator, CancellationToken ct) =>
         {
@@ -48,9 +48,9 @@ public static class ScenarioEndpoints
                 : Results.BadRequest(new { error = result.Error });
         })
         .WithName("GetScenariosByDiagram")
-        .WithSummary("Lấy tất cả scenarios của một diagram");
+        .WithSummary("Get all scenarios of a diagram");
 
-        // GET /api/scenarios/{id} - Lấy scenario theo ID
+        // GET /api/scenarios/{id} - Get scenario by ID
         group.MapGet("/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
         {
             var query = new GetScenarioByIdQuery(id);
@@ -60,9 +60,9 @@ public static class ScenarioEndpoints
                 : Results.NotFound(new { error = result.Error });
         })
         .WithName("GetScenarioById")
-        .WithSummary("Lấy scenario theo ID");
+        .WithSummary("Get scenario by ID");
 
-        // PUT /api/scenarios/{id} - Cập nhật scenario
+        // PUT /api/scenarios/{id} - Update scenario
         group.MapPut("/{id:guid}", async (Guid id, UpdateScenarioDto dto, IMediator mediator, CancellationToken ct) =>
         {
             var command = new UpdateScenarioCommand(id, dto.Name, dto.ContentJson, dto.ChangeLog);
@@ -72,7 +72,7 @@ public static class ScenarioEndpoints
                 : Results.NotFound(new { error = result.Error });
         })
         .WithName("UpdateScenario")
-        .WithSummary("Cập nhật scenario");
+        .WithSummary("Update scenario");
 
         return app;
     }

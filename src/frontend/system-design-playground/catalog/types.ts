@@ -1,10 +1,10 @@
 // ============================================
-// Catalog types - khớp với src/shared/catalog/*.json
-// Đây là nguồn dữ liệu duy nhất cho "kiểu hành vi" (kind) và danh mục thành phần.
-// Backend có enum tương ứng: SystemDesign.Domain.Enums.ComponentKind
+// Catalog types - match src/shared/catalog/*.json
+// This is the single source of truth for behavior kinds and the component catalog.
+// The backend has a matching enum: SystemDesign.Domain.Enums.ComponentKind
 // ============================================
 
-/** Kiểu hành vi của một thành phần. Engine mô phỏng chỉ quan tâm tới kind, không quan tâm tên sản phẩm. */
+/** Behavior kind of a component. The simulation engine only cares about kind, not the product name. */
 export const COMPONENT_KIND_IDS = [
   'trafficSource',
   'dns',
@@ -31,17 +31,17 @@ export const COMPONENT_KIND_IDS = [
 
 export type ComponentKindId = (typeof COMPONENT_KIND_IDS)[number];
 
-/** Vai trò tổng quát của kind trong luồng request */
+/** General role of the kind in the request flow */
 export type KindRole = 'source' | 'router' | 'compute' | 'data' | 'messaging' | 'external';
 
-/** Category cũ (5 nhóm) - còn dùng cho phân tích tĩnh ở backend, xuất k6 và prompt AI */
+/** Legacy category (5 groups) - still used by backend static analysis, k6 export and AI prompts */
 export type LegacyCategory = 'Entry Point' | 'Traffic Manager' | 'Compute' | 'Storage' | 'Middleware';
 
-/** Định nghĩa một tham số tài nguyên. Mọi tham số đều là số để backend map thẳng sang Dictionary<string, double>. */
+/** Definition of a resource parameter. All parameters are numeric so the backend maps them directly to Dictionary<string, double>. */
 export interface ParamDefinition {
   key: string;
   label: string;
-  /** Nhóm hiển thị trong panel: Compute, Memory, Limits, Scaling, Load, General */
+  /** Display group in the panel: Compute, Memory, Limits, Scaling, Load, General */
   group: string;
   default: number;
   min: number;
@@ -49,7 +49,7 @@ export interface ParamDefinition {
   step?: number;
   unit?: string;
   integer?: boolean;
-  /** Hiển thị ngay trên thẻ node */
+  /** Shown directly on the node card */
   headline?: boolean;
   help?: string;
 }
@@ -59,7 +59,7 @@ export interface KindDefinition {
   label: string;
   role: KindRole;
   legacyCategory: LegacyCategory;
-  /** Tên icon trong iconRegistry */
+  /** Icon name in iconRegistry */
   icon: string;
   params: ParamDefinition[];
 }
@@ -74,7 +74,7 @@ export interface CatalogSection {
   label: string;
 }
 
-/** Một mục trong thư viện: tên sản phẩm cụ thể + kind + giá trị mặc định ghi đè */
+/** A library entry: specific product name + kind + default overrides */
 export interface CatalogComponent {
   id: string;
   label: string;
@@ -85,8 +85,8 @@ export interface CatalogComponent {
   params?: Record<string, number>;
 }
 
-/** Giá trị tham số của một node: key -> số */
+/** Parameter values of a node: key -> number */
 export type ParamValues = Record<string, number>;
 
-/** MIME type cho dữ liệu kéo thả từ thư viện: giá trị là id của mục catalog */
+/** MIME type for drag-and-drop data from the library: the value is the catalog entry id */
 export const LIBRARY_DRAG_MIME = 'application/x-sdp-component';

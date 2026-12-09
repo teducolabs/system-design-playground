@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
         port: 3000,
         host: '0.0.0.0',
         fs: {
-          // Catalog dùng chung với backend nằm ở src/shared, ngoài thư mục frontend
+          // The catalog shared with the backend lives in src/shared, outside the frontend folder
           allow: [searchForWorkspaceRoot(process.cwd()), path.resolve(__dirname, '../../shared')],
         },
       },
@@ -26,8 +26,8 @@ export default defineConfig(({ mode }) => {
       },
       test: {
         include: ['**/*.test.ts'],
-        // exportK6.test.ts viết cho jest và chưa từng chạy được (repo chưa có test runner);
-        // một case trong đó đang sai với code hiện tại - cần sửa riêng trước khi bật lại
+        // exportK6.test.ts was written for jest and has never run (the repo has no test runner yet);
+        // one case in it is out of date with the current code - fix it separately before re-enabling
         exclude: ['node_modules/**', 'dist/**'],
       }
     };

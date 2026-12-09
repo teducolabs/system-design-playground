@@ -1,5 +1,5 @@
 /**
- * Scenario DTOs - Match với backend DTOs
+ * Scenario DTOs - match the backend DTOs
  */
 
 export interface ScenarioDto {
@@ -15,8 +15,8 @@ export interface ScenarioDto {
 }
 
 /**
- * DTO để tạo Scenario mới
- * Note: diagramId được lấy từ URL route, không gửi trong body
+ * DTO for creating a new Scenario
+ * Note: diagramId comes from the URL route, not the body
  */
 export interface CreateScenarioDto {
   name: string;

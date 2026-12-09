@@ -5,7 +5,7 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Configuration cho Diagram entity
+/// Configuration for Diagram entity
 /// </summary>
 public sealed class DiagramConfiguration : IEntityTypeConfiguration<Diagram>
 {
@@ -43,7 +43,7 @@ public sealed class DiagramConfiguration : IEntityTypeConfiguration<Diagram>
             .IsRequired()
             .HasDefaultValue(false);
 
-        // Index cho soft delete và tìm kiếm
+        // Indexes for soft delete and search
         builder.HasIndex(d => d.IsDeleted);
         builder.HasIndex(d => d.CreatedAt);
     }
