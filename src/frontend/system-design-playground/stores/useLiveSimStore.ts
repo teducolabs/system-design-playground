@@ -227,7 +227,7 @@ export const useLiveSimStore = create<LiveSimState>()((set, get) => {
 
     loadTemplate: (template) => {
       get().stop();
-      useDiagramStore.getState().loadDiagram(buildTemplateDiagram(template));
+      useDiagramStore.getState().setDiagram(buildTemplateDiagram(template));
       set({ activeTemplate: template, loadProfile: template.loadProfile, seed: 1, viewRequest: get().viewRequest + 1 });
     },
 

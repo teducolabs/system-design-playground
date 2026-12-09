@@ -1,0 +1,114 @@
+import React, { memo } from 'react';
+import { BaseEdge, EdgeLabelRenderer, type EdgeProps } from 'reactflow';
+import { useLiveSimStore } from '../../stores/useLiveSimStore';
+import { formatRate } from '../../simulation/format';
+import type { EdgeData } from '../../diagram/model';
+
+const REQUEST = '#818cf8';
+const RESPONSE = '#34d399';
+const IDLE = '#cbd5e1';
+/** Độ cong của hai cung request/response */
+const ARC = 26;
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Điểm trên đường cubic bezier tại t */
+function bezierPoint(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
+  const u = 1 - t;
+  return {
+    x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+    y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+  };
+}
+
+function arc(from: Point, to: Point, lift: number) {
+  const dx = Math.max(48, Math.abs(to.x - from.x) / 3);
+  const direction = to.x >= from.x ? 1 : -1;
+  const c1 = { x: from.x + dx * direction, y: from.y + lift };
+  const c2 = { x: to.x - dx * direction, y: to.y + lift };
+  return {
+    path: `M ${from.x},${from.y} C ${c1.x},${c1.y} ${c2.x},${c2.y} ${to.x},${to.y}`,
+    mid: bezierPoint(from, c1, c2, to, 0.5),
+  };
+}
+
+/** Các chấm chạy dọc đường; nhanh hơn khi lưu lượng lớn */
+const Particles: React.FC<{ path: string; color: string; rps: number }> = ({ path, color, rps }) => {
+  const duration = Math.min(2.6, Math.max(0.7, 2.6 - Math.log10(Math.max(rps, 1)) * 0.6));
+  const count = rps >= 50 ? 4 : rps >= 5 ? 3 : 2;
+  return (
+    <g pointerEvents="none">
+      {Array.from({ length: count }, (_, i) => (
+        <circle key={i} r={3} fill={color}>
+          <animateMotion dur={`${duration}s`} repeatCount="indefinite" path={path} begin={`${(-duration * i) / count}s`} />
+        </circle>
+      ))}
+    </g>
+  );
+};
+
+const Pill: React.FC<{ at: Point; color: string; text: string }> = ({ at, color, text }) => (
+  <div
+    className="absolute pointer-events-none flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white border border-border shadow-sm text-[10px] font-medium text-ink tabular-nums whitespace-nowrap"
+    style={{ transform: `translate(-50%, -50%) translate(${at.x}px, ${at.y}px)` }}
+  >
+    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: color }} />
+    {text}
+  </div>
+);
+
+/**
+ * Kết nối giữa hai node: cung trên là request đi, cung dưới là response về.
+ * Khi mô phỏng, mỗi cung có chấm chạy và nhãn req/s; kết nối bất đồng bộ (từ queue/topic) chỉ có chiều đi, nét đứt.
+ */
+export const FlowEdge = memo(({ id, sourceX, sourceY, targetX, targetY, selected, markerEnd }: EdgeProps<EdgeData>) => {
+  const live = useLiveSimStore((s) => s.snapshot?.edges[id] ?? null);
+  const source = { x: sourceX, y: sourceY };
+  const target = { x: targetX, y: targetY };
+  const request = arc(source, target, -ARC);
+  const response = arc(target, source, ARC);
+
+  const requestRps = live?.rps ?? 0;
+  const responseRps = live?.responseRps ?? 0;
+  const flowing = requestRps >= 0.05;
+  const isAsync = live?.async ?? false;
+
+  return (
+    <>
+      <BaseEdge
+        id={id}
+        path={request.path}
+        markerEnd={markerEnd}
+        interactionWidth={22}
+        style={{
+          stroke: selected ? '#2563eb' : flowing ? REQUEST : IDLE,
+          strokeWidth: selected ? 2.5 : 1.75,
+          strokeDasharray: isAsync ? '6 4' : undefined,
+        }}
+      />
+      {!isAsync && (
+        <path
+          d={response.path}
+          fill="none"
+          stroke={responseRps >= 0.05 ? RESPONSE : IDLE}
+          strokeWidth={1.5}
+          strokeOpacity={responseRps >= 0.05 ? 1 : 0.6}
+          pointerEvents="none"
+        />
+      )}
+      {flowing && <Particles path={request.path} color={REQUEST} rps={requestRps} />}
+      {!isAsync && responseRps >= 0.05 && <Particles path={response.path} color={RESPONSE} rps={responseRps} />}
+      {live && flowing && (
+        <EdgeLabelRenderer>
+          <Pill at={request.mid} color={REQUEST} text={`${formatRate(requestRps)} ${isAsync ? 'msg/s' : 'req/s'}`} />
+          {!isAsync && <Pill at={response.mid} color={RESPONSE} text={`${formatRate(responseRps)} res/s`} />}
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+});
+
+FlowEdge.displayName = 'FlowEdge';

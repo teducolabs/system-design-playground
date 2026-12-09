@@ -1,40 +1,31 @@
-import { normalizeNodeData } from '../diagram/nodeFactory';
-import type { SystemEdge, SystemNode } from '../diagram.schema';
-import { ZONES, type NodeFaults, type SimGraph, type ZoneId } from './types';
+import type { FlowEdge, FlowNode } from '../diagram/model';
+import type { NodeFaults, SimGraph } from './types';
 
 /**
  * Chuyển sơ đồ trong store sang đầu vào cho engine.
- * Chỉ giữ những gì ảnh hưởng tới mô phỏng (kind, params, cạnh), bỏ vị trí và trạng thái hiển thị.
+ * Chỉ giữ những gì ảnh hưởng tới mô phỏng (kind, params, zone, cạnh), bỏ vị trí và trạng thái hiển thị.
  */
-export function buildSimGraph(nodes: SystemNode[], edges: SystemEdge[], faults: Record<string, NodeFaults> = {}): SimGraph {
-  const simNodes = nodes.map((node) => {
-    const data = normalizeNodeData(node.data as Record<string, any>);
-    const nodeFaults = faults[node.id];
-    const zone = (ZONES as readonly string[]).includes(data.zone as string) ? (data.zone as ZoneId) : undefined;
-    return {
+export function buildSimGraph(nodes: FlowNode[], edges: FlowEdge[], faults: Record<string, NodeFaults> = {}): SimGraph {
+  const ids = new Set(nodes.map((node) => node.id));
+  return {
+    nodes: nodes.map((node) => ({
       id: node.id,
-      kind: data.kind!,
-      label: data.label ?? node.id,
-      params: data.params!,
-      ...(nodeFaults ? { faults: nodeFaults } : {}),
-      ...(zone ? { zone } : {}),
-    };
-  });
-  const ids = new Set(simNodes.map((node) => node.id));
-  const simEdges = edges
-    .filter((edge) => ids.has(edge.source) && ids.has(edge.target) && edge.source !== edge.target)
-    .map((edge) => {
-      const weight = edge.data?.trafficWeight;
-      const latency = edge.data?.networkLatency;
-      return {
+      kind: node.data.kind,
+      label: node.data.label,
+      params: node.data.params,
+      ...(faults[node.id] ? { faults: faults[node.id] } : {}),
+      ...(node.data.zone ? { zone: node.data.zone } : {}),
+    })),
+    edges: edges
+      .filter((edge) => ids.has(edge.source) && ids.has(edge.target) && edge.source !== edge.target)
+      .map((edge) => ({
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        weight: typeof weight === 'number' && weight > 0 ? weight : 1,
-        latencyMs: typeof latency === 'number' && latency > 0 ? latency : 0,
-      };
-    });
-  return { nodes: simNodes, edges: simEdges };
+        weight: edge.data?.weight && edge.data.weight > 0 ? edge.data.weight : 1,
+        latencyMs: edge.data?.latencyMs && edge.data.latencyMs > 0 ? edge.data.latencyMs : 0,
+      })),
+  };
 }
 
 /** Khoá so sánh: đổi vị trí node hay chọn node không làm khoá đổi, nên không gửi lại cho worker */

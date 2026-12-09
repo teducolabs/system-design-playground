@@ -19,12 +19,12 @@ export async function exportCanvasToPng(
 
     // Generate PNG from the React Flow element
     const dataUrl = await toPng(reactFlowElement, {
-      backgroundColor: '#0b0c10', // Match the canvas background
+      backgroundColor: '#f7f8fa', // Nền canvas sáng
       cacheBust: true,
       pixelRatio: 2, // Higher quality (2x resolution)
       filter: (node) => {
         // Exclude controls and minimap from the export
-        const exclusionClasses = ['react-flow__controls', 'react-flow__minimap'];
+        const exclusionClasses = ['react-flow__controls', 'react-flow__minimap', 'react-flow__panel'];
         return !exclusionClasses.some(className => 
           node.classList?.contains(className)
         );
@@ -70,13 +70,13 @@ export async function exportCanvasToPngHighQuality(
     console.log('📸 Capturing high-quality diagram...');
 
     const dataUrl = await toPng(reactFlowElement, {
-      backgroundColor: options?.backgroundColor || '#0b0c10',
+      backgroundColor: options?.backgroundColor || '#f7f8fa',
       cacheBust: true,
       pixelRatio: options?.pixelRatio || 3, // 3x resolution for high quality
       width: options?.width,
       height: options?.height,
       filter: (node) => {
-        const exclusionClasses = ['react-flow__controls', 'react-flow__minimap'];
+        const exclusionClasses = ['react-flow__controls', 'react-flow__minimap', 'react-flow__panel'];
         return !exclusionClasses.some(className => 
           node.classList?.contains(className)
         );
@@ -113,11 +113,11 @@ export async function copyCanvasToClipboard(): Promise<boolean> {
     console.log('📋 Copying diagram to clipboard...');
 
     const blob = await toPng(reactFlowElement, {
-      backgroundColor: '#0b0c10',
+      backgroundColor: '#f7f8fa',
       cacheBust: true,
       pixelRatio: 2,
       filter: (node) => {
-        const exclusionClasses = ['react-flow__controls', 'react-flow__minimap'];
+        const exclusionClasses = ['react-flow__controls', 'react-flow__minimap', 'react-flow__panel'];
         return !exclusionClasses.some(className => 
           node.classList?.contains(className)
         );

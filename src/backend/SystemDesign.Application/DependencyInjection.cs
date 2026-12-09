@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using SystemDesign.Application.Features.AI;
 using SystemDesign.Application.Services;
-using SystemDesign.Domain;
 
 namespace SystemDesign.Application;
 
@@ -12,15 +11,8 @@ public static class DependencyInjection
         // Đăng ký MediatR
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
         
-        // Đăng ký Simulation Engine
-        services.AddScoped<ISimulationEngine, SimulationEngine>();
-
-        // Đăng ký Comparison Service
-        services.AddScoped<IComparisonService, ComparisonService>();
-
-        // Đăng ký Metrics Calculator Service
-        services.AddScoped<IMetricsCalculatorService, MetricsCalculatorService>();
-
+        // Mô phỏng, tính số liệu và so sánh phiên bản chạy ở trình duyệt (Web Worker);
+        // backend chỉ lưu sơ đồ và dựng prompt cho AI.
         // Đăng ký AI Services
         services.AddScoped<PromptBuilder>();
         services.AddScoped<ArchitectureAnalysisService>();

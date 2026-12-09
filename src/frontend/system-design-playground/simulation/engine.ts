@@ -82,6 +82,7 @@ interface RuntimeEdge {
   /** Message tồn đọng của consumer này (event stream) */
   lag: number;
   smoothRps: number;
+  smoothResponseRps: number;
 }
 
 interface RuntimeNode {
@@ -335,6 +336,7 @@ export class SimulationEngine {
         hard: true,
         lag: keepState ? old.lag : 0,
         smoothRps: keepState ? old.smoothRps : 0,
+        smoothResponseRps: keepState ? old.smoothResponseRps : 0,
       };
       from.out.push(edge);
       to.in.push(edge);
@@ -402,7 +404,7 @@ export class SimulationEngine {
     }
     const edges: Record<string, EdgeLiveStats> = {};
     for (const edge of this.edges) {
-      edges[edge.input.id] = { rps: edge.smoothRps };
+      edges[edge.input.id] = { rps: edge.smoothRps, responseRps: edge.smoothResponseRps, async: edge.from.isMessaging };
     }
     return {
       time: this.time,
@@ -1107,6 +1109,9 @@ export class SimulationEngine {
     }
     for (const edge of this.edges) {
       edge.smoothRps += a * (edge.flow - edge.smoothRps);
+      // Response quay về = request đi xuống × phần hoàn tất thành công ở phía sau
+      const response = edge.from.isMessaging ? 0 : edge.flow * Math.min(1, Math.max(0, 1 - edge.to.totalErr));
+      edge.smoothResponseRps += a * (response - edge.smoothResponseRps);
     }
     for (const source of this.sources) {
       source.latencyEstimateMs += a * (source.totalMs - source.latencyEstimateMs);

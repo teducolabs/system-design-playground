@@ -25,6 +25,9 @@ public sealed class UpdateScenarioHandler(IRepository<Scenario> repository)
 {
     public async Task<Result<ScenarioDto>> Handle(UpdateScenarioCommand request, CancellationToken cancellationToken)
     {
+        if (DiagramContentValidator.Validate(request.ContentJson) is { } invalid)
+            return Result<ScenarioDto>.Failure(invalid);
+
         try
         {
             var scenario = await repository.GetByIdAsync(request.Id, cancellationToken);

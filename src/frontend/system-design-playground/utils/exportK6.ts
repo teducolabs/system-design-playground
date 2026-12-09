@@ -1,375 +1,159 @@
-import type { SystemNode, SystemEdge, NodeCategory } from '../diagram.schema';
+import { loadMultiplier, type LoadProfileId } from '../simulation/loadProfiles';
+import type { Diagram, DiagramNode } from '../diagram/model';
+import { kindLabel } from '../diagram/model';
 
-/**
- * K6 Export Configuration Options
- */
+// ============================================
+// Sinh script k6 từ sơ đồ: mỗi traffic source thành một scenario "arrival rate"
+// (tốc độ = Rate, số VU tối đa = Users, timeout = Client timeout), bắn vào node đầu tiên nó nối tới.
+// Kịch bản tải của mô phỏng được chuyển thành các stage của ramping-arrival-rate.
+// URL thật lấy từ biến môi trường BASE_URL khi chạy k6; mỗi entry có biến riêng để trỏ khác nhau.
+// ============================================
+
 export interface K6ExportOptions {
-  targetRPS?: number;           // Override RPS (default: từ node specs)
-  targetP95Ms?: number;         // Override P95 target (default: từ simulation)
-  durationSeconds?: number;     // Test duration (default: 60s)
-  vus?: number;                 // Virtual Users (default: tính từ RPS)
-  rampUpSeconds?: number;       // Ramp-up time (default: 10s)
+  /** Thời lượng chạy với kịch bản Baseline (giây) */
+  durationSeconds?: number;
+  loadProfile?: LoadProfileId;
+  /** Ngưỡng p95 cho threshold, ví dụ lấy từ mô phỏng; bỏ trống thì không đặt */
+  p95ThresholdMs?: number;
+  /** Ngưỡng tỉ lệ lỗi cho threshold (0..1) */
+  maxErrorRate?: number;
 }
 
-/**
- * K6 Endpoint Configuration
- */
-export interface K6Endpoint {
-  id: string;
-  name: string;
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
-  url: string;
-  headers?: Record<string, string>;
-  body?: any;
-  weight?: number;              // Trọng số cho weighted distribution
+export interface K6Target {
+  scenario: string;
+  sourceLabel: string;
+  targetLabel: string;
+  targetKind: string;
+  envVar: string;
+  rate: number;
+  maxVUs: number;
+  timeoutMs: number;
 }
 
-/**
- * K6 Options Structure
- */
-interface K6Options {
-  vus: number;
-  duration: string;
-  thresholds: {
-    http_req_duration: string[];
-    http_req_failed: string[];
-    http_reqs?: string[];
-  };
-  stages?: Array<{
-    duration: string;
-    target: number;
-  }>;
-}
+/** Thời lượng mặc định của từng kịch bản tải, đủ để thấy hết hình dạng */
+const PROFILE_SECONDS: Record<LoadProfileId, number> = {
+  baseline: 60,
+  morningRamp: 150,
+  flashCrowd: 80,
+  rampThenSpike: 100,
+};
 
-/**
- * Diagram Data Input
- */
-export interface DiagramData {
-  nodes: SystemNode[];
-  edges: SystemEdge[];
-}
+const identifier = (text: string) =>
+  text
+    .normalize('NFKD')
+    .replace(/[^\w]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toLowerCase() || 'entry';
 
-/**
- * Tìm các node Entry Point và API Gateway
- */
-function findEntryPointNodes(nodes: SystemNode[]): SystemNode[] {
-  return nodes.filter(node => {
-    const category = node.data?.category;
-    return category === 'Entry Point' || category === 'Traffic Manager';
-  });
-}
-
-/**
- * Extract endpoints từ các entry point nodes
- */
-function extractEndpoints(entryNodes: SystemNode[]): K6Endpoint[] {
-  return entryNodes.map((node, index) => {
-    const props = node.data?.props || {};
-    const label = node.data?.category || node.id;
-    
-    // Lấy HTTP method từ props hoặc default GET
-    const method = (props.httpMethod as K6Endpoint['method']) || 'GET';
-    
-    // Lấy endpoint URL từ props hoặc tạo default
-    const url = props.endpoint || 
-                props.url || 
-                `http://api.example.com/api/${node.id.toLowerCase()}`;
-    
-    // Lấy headers từ props
-    const headers = props.headers || {
-      'Content-Type': 'application/json',
-      'User-Agent': 'k6-load-test',
-    };
-    
-    // Lấy body cho POST/PUT/PATCH
-    const body = ['POST', 'PUT', 'PATCH'].includes(method) 
-      ? props.requestBody || { id: '{{$randomInt}}', timestamp: '{{$timestamp}}' }
-      : undefined;
-    
-    // Weight dựa trên maxThroughput
-    const weight = node.data?.specs?.maxThroughput || 100;
-    
-    return {
-      id: node.id,
-      name: label,
-      method,
-      url,
-      headers,
-      body,
-      weight,
-    };
-  });
-}
-
-/**
- * Tính toán k6 options dựa trên RPS và P95
- */
-function calculateK6Options(
-  nodes: SystemNode[],
-  options?: K6ExportOptions
-): K6Options {
-  // Aggregate RPS from all entry points
-  const totalRPS = nodes.reduce((sum, node) => 
-    sum + (node.data?.specs?.maxThroughput || 100), 0
-  );
-  
-  // Find max P95 latency (từ simulation hoặc latencyBase)
-  const maxP95 = Math.max(...nodes.map(n => {
-    const simLatency = n.data?.simulation?.processingTimeMs;
-    const baseLatency = n.data?.specs?.latencyBase;
-    return simLatency || baseLatency || 100;
-  }));
-  
-  const targetRPS = options?.targetRPS || totalRPS || 100;
-  const targetP95 = options?.targetP95Ms || maxP95;
-  const duration = options?.durationSeconds || 60;
-  const rampUp = options?.rampUpSeconds || 10;
-  
-  // Calculate VUs: targetRPS * (targetP95 / 1000) * 1.2 (buffer)
-  // Little's Law: L = λ * W
-  // VUs = RPS * (avg_response_time + think_time)
-  const calculatedVUs = Math.ceil(targetRPS * (targetP95 / 1000) * 1.5);
-  const vus = options?.vus || Math.max(calculatedVUs, 10);
-  
-  const k6Options: K6Options = {
-    vus,
-    duration: `${duration}s`,
-    thresholds: {
-      http_req_duration: [`p(95)<${targetP95}`],
-      http_req_failed: ['rate<0.01'],  // 1% error rate threshold
-    },
-  };
-  
-  // Add RPS threshold if specified
-  if (targetRPS > 0) {
-    k6Options.thresholds.http_reqs = [`rate>=${targetRPS * 0.9}`]; // 90% of target
-  }
-  
-  // Add ramp-up stages if specified
-  if (rampUp > 0) {
-    k6Options.stages = [
-      { duration: `${rampUp}s`, target: vus },
-      { duration: `${duration - rampUp - 10}s`, target: vus },
-      { duration: '10s', target: 0 }, // ramp-down
-    ];
-    delete k6Options.duration; // Use stages instead
-  }
-  
-  return k6Options;
-}
-
-/**
- * Generate k6 JavaScript script
- */
-function generateK6Script(
-  endpoints: K6Endpoint[],
-  options: K6Options,
-  diagramName?: string
-): string {
-  const timestamp = new Date().toISOString();
-  
-  // Calculate total weight for weighted selection
-  const totalWeight = endpoints.reduce((sum, ep) => sum + (ep.weight || 1), 0);
-  
-  // Generate weighted endpoint selection logic
-  const endpointSelection = endpoints.length > 1 ? `
-  // Weighted random endpoint selection
-  const rand = Math.random() * ${totalWeight};
-  let cumWeight = 0;
-  let endpoint = endpoints[0];
-  
-  for (const ep of endpoints) {
-    cumWeight += ep.weight;
-    if (rand <= cumWeight) {
-      endpoint = ep;
-      break;
+/** Các cặp (traffic source → node đầu tiên nó gọi) */
+export function findTargets(diagram: Diagram): K6Target[] {
+  const byId = new Map(diagram.nodes.map((n) => [n.id, n]));
+  const used = new Set<string>();
+  const targets: K6Target[] = [];
+  for (const source of diagram.nodes.filter((n) => n.kind === 'trafficSource')) {
+    for (const edge of diagram.edges.filter((e) => e.source === source.id)) {
+      const target = byId.get(edge.target);
+      if (!target || target.kind === 'trafficSource') continue;
+      let scenario = identifier(`${source.label}_to_${target.label}`);
+      while (used.has(scenario)) scenario += '_';
+      used.add(scenario);
+      targets.push(describeTarget(scenario, source, target, diagram.edges.filter((e) => e.source === source.id).length));
     }
   }
-` : `
-  // Single endpoint
-  const endpoint = endpoints[0];
-`;
-
-  return `/**
- * k6 Load Test Script
- * Generated from: ${diagramName || 'System Design Playground'}
- * Generated at: ${timestamp}
- * 
- * Usage:
- *   k6 run ${diagramName?.toLowerCase().replace(/\s+/g, '-') || 'load-test'}.js
- * 
- * Options:
- *   k6 run --vus ${options.vus} --duration ${options.duration || '60s'} load-test.js
- */
-
-import http from 'k6/http';
-import { check, sleep } from 'k6';
-import { Rate, Trend } from 'k6/metrics';
-
-// Custom metrics
-const errorRate = new Rate('errors');
-const successRate = new Rate('success');
-const customLatency = new Trend('custom_latency');
-
-// Test configuration
-export const options = ${JSON.stringify(options, null, 2)};
-
-// Test endpoints with weights
-const endpoints = ${JSON.stringify(endpoints, null, 2)};
-
-// Helper: Replace template variables
-function replaceVariables(obj) {
-  if (typeof obj === 'string') {
-    return obj
-      .replace('{{$randomInt}}', Math.floor(Math.random() * 1000000))
-      .replace('{{$timestamp}}', Date.now())
-      .replace('{{$uuid}}', generateUUID());
-  }
-  if (typeof obj === 'object' && obj !== null) {
-    return Object.fromEntries(
-      Object.entries(obj).map(([k, v]) => [k, replaceVariables(v)])
-    );
-  }
-  return obj;
+  return targets;
 }
 
-// Simple UUID generator
-function generateUUID() {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-    const r = Math.random() * 16 | 0;
-    const v = c === 'x' ? r : (r & 0x3 | 0x8);
-    return v.toString(16);
-  });
-}
-
-/**
- * Main test function - executed by each VU
- */
-export default function () {
-${endpointSelection}
-  
-  // Prepare request parameters
-  const params = {
-    headers: endpoint.headers || {},
-    timeout: '30s',
-    tags: { 
-      endpoint: endpoint.name,
-      method: endpoint.method 
-    },
+function describeTarget(scenario: string, source: DiagramNode, target: DiagramNode, fanOut: number): K6Target {
+  // Source chia đều tải cho các node nó nối tới (giống mô phỏng khi weight bằng nhau)
+  const share = 1 / Math.max(fanOut, 1);
+  return {
+    scenario,
+    sourceLabel: source.label,
+    targetLabel: target.label,
+    targetKind: kindLabel(target.kind),
+    envVar: `URL_${identifier(target.label).toUpperCase()}`,
+    rate: Math.max(1, Math.round((source.params.requestsPerSecond ?? 1) * share)),
+    maxVUs: Math.max(1, Math.round((source.params.users ?? 1) * share)),
+    timeoutMs: Math.round(source.params.timeoutMs ?? 30000),
   };
-  
-  // Prepare request body with variable replacement
-  const requestBody = endpoint.body 
-    ? JSON.stringify(replaceVariables(endpoint.body)) 
-    : null;
-  
-  // Execute request
-  const startTime = Date.now();
-  let response;
-  
-  switch (endpoint.method) {
-    case 'POST':
-      response = http.post(endpoint.url, requestBody, params);
-      break;
-    case 'PUT':
-      response = http.put(endpoint.url, requestBody, params);
-      break;
-    case 'PATCH':
-      response = http.patch(endpoint.url, requestBody, params);
-      break;
-    case 'DELETE':
-      response = http.del(endpoint.url, params);
-      break;
-    default:
-      response = http.get(endpoint.url, params);
-  }
-  
-  const duration = Date.now() - startTime;
-  customLatency.add(duration);
-  
-  // Assertions
-  const success = check(response, {
-    'status is 2xx': (r) => r.status >= 200 && r.status < 300,
-    'response time OK': (r) => r.timings.duration < ${options.thresholds.http_req_duration[0].match(/\d+/)?.[0] || 500},
-    'has response body': (r) => r.body && r.body.length > 0,
-  });
-  
-  // Record metrics
-  errorRate.add(!success);
-  successRate.add(success);
-  
-  // Log errors for debugging
-  if (!success) {
-    console.error(\`[\${endpoint.name}] Failed: \${response.status} - \${response.body?.substring(0, 100)}\`);
-  }
-  
-  // Think time (simulate user behavior)
-  sleep(Math.random() * 2 + 1); // 1-3 seconds
 }
 
-/**
- * Setup function - runs once before test
- */
-export function setup() {
-  console.log('Starting load test...');
-  console.log(\`Total endpoints: \${endpoints.length}\`);
-  console.log(\`Target VUs: \${options.vus || 'N/A'}\`);
-  console.log(\`Duration: \${options.duration || 'stages-based'}\`);
-  return { startTime: Date.now() };
+/** Stage ramping-arrival-rate mỗi 10 s theo hệ số của kịch bản tải */
+function stages(rate: number, profile: LoadProfileId, seconds: number): { duration: string; target: number }[] {
+  const step = 10;
+  const result: { duration: string; target: number }[] = [];
+  for (let t = step; t <= seconds; t += step) {
+    result.push({ duration: `${step}s`, target: Math.max(1, Math.round(rate * loadMultiplier(profile, t))) });
+  }
+  return result;
 }
 
-/**
- * Teardown function - runs once after test
- */
-export function teardown(data) {
-  const duration = (Date.now() - data.startTime) / 1000;
-  console.log(\`Test completed in \${duration.toFixed(2)} seconds\`);
+export function exportToK6(diagram: Diagram, options: K6ExportOptions = {}): string {
+  const targets = findTargets(diagram);
+  if (targets.length === 0) {
+    throw new Error('No traffic source connected to a component. Add “Users” (or another client) and connect it.');
+  }
+  const profile = options.loadProfile ?? 'baseline';
+  const seconds = options.durationSeconds ?? PROFILE_SECONDS[profile];
+
+  const scenarios: Record<string, unknown> = {};
+  for (const target of targets) {
+    const common = {
+      exec: 'hit',
+      timeUnit: '1s',
+      preAllocatedVUs: Math.min(target.maxVUs, Math.max(1, Math.ceil(target.rate / 10))),
+      // Số VU tối đa = số user của source: giống mô phỏng, tải là vòng kín nên không vượt quá số user
+      maxVUs: target.maxVUs,
+      env: { TARGET_URL_VAR: target.envVar, TIMEOUT: `${target.timeoutMs}ms` },
+      tags: { entry: target.scenario },
+    };
+    scenarios[target.scenario] =
+      profile === 'baseline'
+        ? { executor: 'constant-arrival-rate', rate: target.rate, duration: `${seconds}s`, ...common }
+        : { executor: 'ramping-arrival-rate', startRate: Math.max(1, Math.round(target.rate * loadMultiplier(profile, 0))), stages: stages(target.rate, profile, seconds), ...common };
+  }
+
+  const thresholds: Record<string, string[]> = {
+    http_req_failed: [`rate<${options.maxErrorRate ?? 0.01}`],
+  };
+  if (options.p95ThresholdMs && options.p95ThresholdMs > 0) {
+    thresholds.http_req_duration = [`p(95)<${Math.ceil(options.p95ThresholdMs)}`];
+  }
+
+  const header = [
+    '// k6 load test generated by SystemPlay',
+    `// Load profile: ${profile}, ${seconds}s`,
+    '//',
+    '// Entry points (set a URL per entry, or BASE_URL for all):',
+    ...targets.map((t) => `//   ${t.envVar.padEnd(28)} ${t.sourceLabel} → ${t.targetLabel} (${t.targetKind}), ${t.rate} req/s, up to ${t.maxVUs} VUs`),
+    '//',
+    `// Run: k6 run -e BASE_URL=https://staging.example.com load-test.js`,
+  ].join('\n');
+
+  return `${header}
+import http from 'k6/http';
+import { check } from 'k6';
+
+export const options = ${JSON.stringify({ scenarios, thresholds }, null, 2)};
+
+const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
+
+export function hit() {
+  const url = __ENV[__ENV.TARGET_URL_VAR] || BASE_URL;
+  const res = http.get(url, { timeout: __ENV.TIMEOUT });
+  check(res, { 'status is 2xx/3xx': (r) => r.status >= 200 && r.status < 400 });
 }
 `;
 }
 
-/**
- * Main export function
- */
-export function exportToK6(
-  diagramData: DiagramData,
-  exportOptions?: K6ExportOptions
-): string {
-  const { nodes, edges } = diagramData;
-  
-  // Step 1: Find entry point nodes
-  const entryNodes = findEntryPointNodes(nodes);
-  
-  if (entryNodes.length === 0) {
-    throw new Error(
-      'No Entry Point or API Gateway nodes found in the diagram. ' +
-      'Please add at least one Entry Point node to generate a k6 test.'
-    );
-  }
-  
-  // Step 2: Extract endpoints
-  const endpoints = extractEndpoints(entryNodes);
-  
-  // Step 3: Calculate k6 options
-  const k6Options = calculateK6Options(entryNodes, exportOptions);
-  
-  // Step 4: Generate script
-  const script = generateK6Script(endpoints, k6Options, 'Architecture Diagram');
-  
-  return script;
-}
-
-/**
- * Helper: Download k6 script as file
- */
-export function downloadK6Script(script: string, filename: string = 'load-test.js'): void {
-  const blob = new Blob([script], { type: 'text/javascript' });
+export function downloadK6Script(script: string, filename = 'load-test.js'): void {
+  const blob = new Blob([script], { type: 'application/javascript' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }

@@ -13,15 +13,16 @@ SystemDesign.Application   # Application Layer
   ├── Features/            # CQRS Commands & Queries (MediatR)
   │   ├── Diagrams/        # Diagram Commands & Queries
   │   ├── Scenarios/       # Scenario Commands & Queries
-  │   └── Runs/            # Run Commands & Queries
+  │   └── AI/              # Phân tích kiến trúc bằng AI
   ├── Mappings/            # Entity to DTO mappings (Extensions)
   ├── DTOs/                # Data Transfer Objects
-  └── Common/              # Result Pattern
+  ├── Services/            # PromptBuilder
+  └── Common/              # Result Pattern, DiagramContentValidator
 
 SystemDesign.Domain        # Domain Layer
   ├── Entities/            # Domain entities
   ├── Enums/               # Domain enums
-  └── Models/              # Value objects
+  └── Models/              # DiagramContent (schema v2)
 
 SystemDesign.Infrastructure # Infrastructure Layer
   ├── Persistence/         # DbContext
@@ -38,20 +39,16 @@ SystemDesign.Infrastructure # Infrastructure Layer
 - **Scalar** - OpenAPI documentation UI
 - **Result Pattern** - Error handling
 
-## 📦 3 Thực thể chính
+## 📦 Thực thể chính
 
 ### 1. Diagrams
-Dự án tổng quát (vd: "Hệ thống E-commerce")
+Sơ đồ đang làm việc. Nội dung (`JsonData`, jsonb) là sơ đồ schema v2 – xem [DATA_STRUCTURE.md](../../docs/DATA_STRUCTURE.md).
 
-### 2. Scenarios  
-Các phương án thiết kế khác nhau (vd: "Monolith" vs "Microservices")
-- Mỗi scenario lưu một bản JSON riêng từ React Flow
-- Hỗ trợ version tracking với `VersionTag` và `ChangeLog`
+### 2. Scenarios
+Phiên bản chụp nhanh của sơ đồ (`VersionTag`, `ChangeLog`, `ContentJson` jsonb) để khôi phục và so sánh.
 
-### 3. Runs
-Lịch sử các lần simulation
-- Trạng thái: `Pending -> Processing -> Completed/Failed`
-- Lưu metrics: latency, throughput, error rate, etc.
+Mô phỏng, số liệu và so sánh chạy ở frontend (Web Worker) nên backend không còn thực thể `Run`
+hay các endpoint simulation/metrics/comparison.
 
 ## 🛠️ Setup & Chạy project
 
@@ -72,11 +69,12 @@ Sửa connection string trong `appsettings.Development.json`:
 ```
 
 ### 3. Tạo database migrations
+Repo không kèm migration (đã đổi sang PostgreSQL và bỏ bảng `Runs`), cần tạo migration đầu tiên:
 ```bash
 cd src/backend/SystemDesign.Infrastructure
 
 # Tạo migration
-dotnet ef migrations add InitialCreate --output-dir Persistence/Migrations
+dotnet ef migrations add InitialPostgres --startup-project ../SystemDesign.Api --output-dir Persistence/Migrations
 
 # Apply migration
 dotnet ef database update
@@ -113,70 +111,23 @@ API sẽ chạy tại: `https://localhost:7000` hoặc `http://localhost:5000`
 - `GET /api/scenarios/{id}` - Lấy scenario theo ID
 - `PUT /api/scenarios/{id}` - Cập nhật scenario
 
-### Runs
-- `POST /api/runs` - Tạo run mới (bắt đầu simulation)
-- `GET /api/scenarios/{scenarioId}/runs` - Lịch sử runs của scenario
-- `GET /api/runs/{id}` - Lấy run theo ID
-- `PATCH /api/runs/{id}/status` - Cập nhật trạng thái run
+### AI
+- `POST /api/ai/analyze-architecture`, `suggest-performance`, `detect-security-issues`, `compare-patterns` – body là sơ đồ schema v2
+- `POST /api/ai/generate-documentation`, `estimate-cost` – body `{ diagramData, ... }`
 
 Chi tiết xem: [API_DOCUMENTATION.md](../../docs/API_DOCUMENTATION.md)
 
 ## 🎯 Ví dụ sử dụng
 
-### 1. Tạo Diagram và Scenario
 ```bash
-# 1. Tạo diagram
+TOKEN=...   # lấy từ POST /api/auth/login
+
 curl -X POST http://localhost:5000/api/diagrams \
-  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{
-    "name": "E-Commerce System",
-    "description": "Microservices architecture",
-    "jsonData": "{}",
-    "createdBy": "user123"
+    "name": "Checkout",
+    "jsonData": "{\"schemaVersion\":2,\"nodes\":[{\"id\":\"users\",\"kind\":\"trafficSource\",\"componentId\":\"users\",\"label\":\"Users\",\"params\":{\"users\":100,\"requestsPerSecond\":100,\"timeoutMs\":30000}}],\"edges\":[]}"
   }'
-
-# Response: { "id": "diagram-guid", ... }
-
-# 2. Tạo scenario cho diagram
-curl -X POST http://localhost:5000/api/diagrams/{diagram-guid}/scenarios \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Phương án Microservices",
-    "versionTag": "1.0.0",
-    "contentJson": "{nodes: [...], edges: [...]}",
-    "changeLog": "Initial design"
-  }'
-
-# Response: { "id": "scenario-guid", ... }
-```
-
-### 2. Chạy Simulation
-```bash
-# 1. Tạo run
-curl -X POST http://localhost:5000/api/runs \
-  -H "Content-Type: application/json" \
-  -d '{
-    "scenarioId": "scenario-guid",
-    "runName": "Load test 1000 users",
-    "environmentParams": "{concurrentUsers: 1000}"
-  }'
-
-# Response: { "id": "run-guid", "status": "Pending", ... }
-
-# 2. Cập nhật trạng thái run
-curl -X PATCH http://localhost:5000/api/runs/{run-guid}/status \
-  -H "Content-Type: application/json" \
-  -d '{
-    "status": "Completed",
-    "averageLatencyMs": 125.5,
-    "throughputRps": 850.3,
-    "successfulRequests": 76527,
-    "failedRequests": 473,
-    "errorRate": 0.61
-  }'
-
-# 3. Xem lịch sử runs
-curl http://localhost:5000/api/scenarios/{scenario-guid}/runs
 ```
 
 ## 🏛️ Design Patterns

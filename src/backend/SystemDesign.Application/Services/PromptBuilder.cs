@@ -1,279 +1,172 @@
+using System.Globalization;
 using System.Text;
+using SystemDesign.Domain.Enums;
 using SystemDesign.Domain.Models;
 
 namespace SystemDesign.Application.Services;
 
 /// <summary>
-/// Service để xây dựng prompt văn bản cho AI từ DiagramContent
+/// Dựng mô tả văn bản của sơ đồ (schema v2) để gửi cho AI.
+/// Gồm: danh sách thành phần với tham số, luồng request, nguồn tải và vài nhận xét cấu trúc
+/// tính sẵn (điểm lỗi đơn, thành phần không nối, zone) để AI không phải tự suy ra.
 /// </summary>
 public class PromptBuilder
 {
-    /// <summary>
-    /// Xây dựng prompt mô tả hệ thống từ DiagramContent
-    /// </summary>
-    /// <param name="diagramData">Dữ liệu diagram chứa nodes và edges</param>
-    /// <returns>Chuỗi văn bản mô tả hệ thống dành cho AI</returns>
-    public string BuildFromDiagram(DiagramContent diagramData)
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    /// <summary>Mô tả ngắn hành vi của từng kind, để AI hiểu đúng vai trò thay vì đoán theo tên sản phẩm</summary>
+    private static readonly Dictionary<ComponentKind, string> KindDescriptions = new()
     {
+        [ComponentKind.TrafficSource] = "traffic source (clients sending requests)",
+        [ComponentKind.Dns] = "DNS resolver",
+        [ComponentKind.Cdn] = "CDN (serves cache hits at the edge, forwards misses)",
+        [ComponentKind.LoadBalancer] = "load balancer (splits traffic across targets)",
+        [ComponentKind.ApiGateway] = "API gateway (rate limit, routing)",
+        [ComponentKind.Server] = "single server / VM / container",
+        [ComponentKind.ServerGroup] = "auto-scaling server group",
+        [ComponentKind.Worker] = "background worker consuming messages",
+        [ComponentKind.ServerlessFunction] = "serverless function (scales per request, cold starts)",
+        [ComponentKind.RelationalDb] = "relational database",
+        [ComponentKind.DocumentDb] = "document database",
+        [ComponentKind.KeyValueDb] = "key-value database",
+        [ComponentKind.WideColumnDb] = "wide-column database",
+        [ComponentKind.Cache] = "cache (cache-aside in front of a data store)",
+        [ComponentKind.Queue] = "message queue (asynchronous)",
+        [ComponentKind.PubSub] = "pub/sub topic (asynchronous fan-out)",
+        [ComponentKind.EventStream] = "event stream / log (asynchronous, partitioned)",
+        [ComponentKind.ObjectStorage] = "object storage",
+        [ComponentKind.SearchEngine] = "search engine",
+        [ComponentKind.Analytics] = "analytics / data warehouse",
+        [ComponentKind.ExternalApi] = "third-party API (outside our control)",
+    };
+
+    private static readonly HashSet<ComponentKind> Messaging = [ComponentKind.Queue, ComponentKind.PubSub, ComponentKind.EventStream];
+
+    /// <summary>Kind chạy trên đúng một máy nếu không có tham số nhân bản</summary>
+    private static readonly HashSet<ComponentKind> SingleMachineKinds = [ComponentKind.Server, ComponentKind.Worker, ComponentKind.RelationalDb, ComponentKind.DocumentDb];
+
+    public string BuildFromDiagram(DiagramContent diagram)
+    {
+        var nodes = diagram.Nodes ?? [];
+        var edges = (diagram.Edges ?? []).Where(e => e.Source != e.Target).ToList();
+        var byId = nodes.GroupBy(n => n.Id).ToDictionary(g => g.Key, g => g.First());
+        string Name(string id) => byId.TryGetValue(id, out var n) ? n.Label : id;
+
         var sb = new StringBuilder();
-
-        // Header
-        sb.AppendLine("=== SYSTEM ARCHITECTURE DESCRIPTION ===");
+        sb.AppendLine("=== SYSTEM ARCHITECTURE ===");
+        sb.AppendLine($"Components: {nodes.Count}, connections: {edges.Count}");
         sb.AppendLine();
 
-        // Mô tả tổng quan
-        sb.AppendLine($"Total Components: {diagramData.Nodes.Count}");
-        sb.AppendLine($"Total Connections: {diagramData.Edges.Count}");
-        sb.AppendLine();
-
-        // Duyệt qua các nodes để mô tả từng thành phần
-        sb.AppendLine("--- COMPONENTS DETAIL ---");
-        sb.AppendLine();
-
-        foreach (var node in diagramData.Nodes)
+        var sources = nodes.Where(n => n.Kind == ComponentKind.TrafficSource).ToList();
+        sb.AppendLine("--- LOAD ---");
+        if (sources.Count == 0)
         {
-            BuildNodeDescription(sb, node);
-            sb.AppendLine();
+            sb.AppendLine("No traffic source is defined.");
         }
-
-        // Duyệt qua các edges để mô tả luồng dữ liệu
-        sb.AppendLine("--- DATA FLOW & CONNECTIONS ---");
+        foreach (var source in sources)
+        {
+            var targets = edges.Where(e => e.Source == source.Id).Select(e => Name(e.Target)).ToList();
+            sb.AppendLine(
+                $"- {source.Label}: {Format(Param(source, "requestsPerSecond"))} req/s from {Format(Param(source, "users"))} concurrent users, " +
+                $"client timeout {Format(Param(source, "timeoutMs"))} ms -> {(targets.Count > 0 ? string.Join(", ", targets) : "not connected")}");
+        }
         sb.AppendLine();
 
-        foreach (var edge in diagramData.Edges)
+        sb.AppendLine("--- COMPONENTS ---");
+        foreach (var node in nodes.Where(n => n.Kind != ComponentKind.TrafficSource))
         {
-            BuildEdgeDescription(sb, edge, diagramData.Nodes);
-            sb.AppendLine();
+            var description = KindDescriptions.GetValueOrDefault(node.Kind, node.Kind.ToString());
+            var zone = string.IsNullOrWhiteSpace(node.Zone) ? "" : $", zone {node.Zone.ToUpperInvariant()}";
+            sb.AppendLine($"- {node.Label} [{node.Id}]: {description}; product: {node.ComponentId}{zone}");
+            if (node.Params is { Count: > 0 })
+            {
+                sb.AppendLine($"  params: {string.Join(", ", node.Params.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={Format(p.Value)}"))}");
+            }
         }
+        sb.AppendLine();
 
-        // Summary
-        sb.AppendLine("--- ARCHITECTURE SUMMARY ---");
-        BuildArchitectureSummary(sb, diagramData);
+        sb.AppendLine("--- REQUEST FLOW ---");
+        foreach (var edge in edges)
+        {
+            var asynchronous = byId.TryGetValue(edge.Source, out var from) && Messaging.Contains(from.Kind);
+            var extras = new List<string>();
+            if (asynchronous) extras.Add("async");
+            if (edge.Weight is > 0 and not 1) extras.Add($"weight {Format(edge.Weight.Value)}");
+            if (edge.LatencyMs is > 0) extras.Add($"+{Format(edge.LatencyMs.Value)} ms network");
+            sb.AppendLine($"- {Name(edge.Source)} -> {Name(edge.Target)}{(extras.Count > 0 ? $" ({string.Join(", ", extras)})" : "")}");
+        }
+        sb.AppendLine();
+
+        sb.AppendLine("--- STRUCTURAL NOTES ---");
+        foreach (var note in StructuralNotes(nodes, edges))
+        {
+            sb.AppendLine($"- {note}");
+        }
 
         return sb.ToString();
     }
 
-    /// <summary>
-    /// Xây dựng mô tả chi tiết cho một node
-    /// </summary>
-    private void BuildNodeDescription(StringBuilder sb, NodeModel node)
+    /// <summary>Nhận xét cấu trúc tính sẵn: điểm lỗi đơn, thành phần không nhận tải, zone</summary>
+    public static IReadOnlyList<string> StructuralNotes(IReadOnlyList<DiagramNode> nodes, IReadOnlyList<DiagramEdge> edges)
     {
-        var metadata = node.Metadata;
+        var notes = new List<string>();
+        var reachable = ReachableFromSources(nodes, edges);
 
-        // Tiêu đề node
-        sb.AppendLine($"[{metadata.Label}] (ID: {node.Id})");
-        sb.AppendLine($"  Type: {node.Type}");
-        sb.AppendLine($"  Category: {metadata.Category}");
-
-        // Technologies
-        if (metadata.Technologies != null && metadata.Technologies.Count > 0)
-        {
-            sb.AppendLine($"  Technologies: {string.Join(", ", metadata.Technologies)}");
-        }
-
-        // Provider
-        if (!string.IsNullOrEmpty(metadata.Provider))
-        {
-            sb.AppendLine($"  Provider: {metadata.Provider}");
-        }
-
-        // Specs - Thông số kỹ thuật
-        sb.AppendLine("  Specifications:");
-        sb.AppendLine($"    - Latency Base: {metadata.Specs.LatencyBase}ms");
-        sb.AppendLine($"    - Max Throughput: {metadata.Specs.MaxThroughput} req/s");
-        sb.AppendLine($"    - Reliability: {metadata.Specs.Reliability * 100:F2}%");
-
-        // Props - Cấu hình kỹ thuật
-        if (metadata.Props != null)
-        {
-            sb.AppendLine("  Configuration:");
-
-            if (metadata.Props.InstanceCount.HasValue)
-                sb.AppendLine($"    - Instance Count: {metadata.Props.InstanceCount}");
-
-            if (metadata.Props.IsClustered.HasValue)
-                sb.AppendLine($"    - Clustered: {metadata.Props.IsClustered}");
-
-            if (!string.IsNullOrEmpty(metadata.Props.BackupPolicy))
-                sb.AppendLine($"    - Backup Policy: {metadata.Props.BackupPolicy}");
-
-            if (!string.IsNullOrEmpty(metadata.Props.Region))
-                sb.AppendLine($"    - Region: {metadata.Props.Region}");
-
-            if (metadata.Props.AdditionalProps != null && metadata.Props.AdditionalProps.Count > 0)
-            {
-                sb.AppendLine("    - Additional Properties:");
-                foreach (var prop in metadata.Props.AdditionalProps)
-                {
-                    sb.AppendLine($"      * {prop.Key}: {prop.Value}");
-                }
-            }
-        }
-
-        // Simulation Props
-        if (metadata.Simulation != null)
-        {
-            sb.AppendLine("  Simulation Parameters:");
-            sb.AppendLine($"    - Processing Time: {metadata.Simulation.ProcessingTimeMs}ms");
-            sb.AppendLine($"    - Failure Rate: {metadata.Simulation.FailureRate * 100:F3}%");
-
-            if (metadata.Simulation.QueueSize.HasValue)
-                sb.AppendLine($"    - Queue Size: {metadata.Simulation.QueueSize}");
-
-            if (metadata.Simulation.CurrentLoad.HasValue)
-                sb.AppendLine($"    - Current Load: {metadata.Simulation.CurrentLoad * 100:F1}%");
-        }
-
-        // Logic - Routing và Dependencies
-        if (metadata.Logic != null)
-        {
-            sb.AppendLine("  Routing Logic:");
-            sb.AppendLine($"    - Can Receive From: {string.Join(", ", metadata.Logic.CanReceiveFrom)}");
-            sb.AppendLine($"    - Can Send To: {string.Join(", ", metadata.Logic.CanSendTo)}");
-        }
-
-        // Position
-        if (node.Position != null)
-        {
-            sb.AppendLine($"  Position: (X: {node.Position.X:F0}, Y: {node.Position.Y:F0})");
-        }
-    }
-
-    /// <summary>
-    /// Xây dựng mô tả cho một edge (connection)
-    /// </summary>
-    private void BuildEdgeDescription(StringBuilder sb, EdgeModel edge, List<NodeModel> nodes)
-    {
-        // Tìm source và target node
-        var sourceNode = nodes.FirstOrDefault(n => n.Id == edge.Source);
-        var targetNode = nodes.FirstOrDefault(n => n.Id == edge.Target);
-
-        var sourceName = sourceNode?.Metadata.Label ?? edge.Source;
-        var targetName = targetNode?.Metadata.Label ?? edge.Target;
-
-        // Mô tả connection
-        sb.AppendLine($"Connection: [{sourceName}] → [{targetName}]");
-        sb.AppendLine($"  Edge ID: {edge.Id}");
-
-        if (!string.IsNullOrEmpty(edge.Type))
-        {
-            sb.AppendLine($"  Type: {edge.Type}");
-        }
-
-        // Edge Data
-        if (edge.Data != null)
-        {
-            sb.AppendLine("  Connection Details:");
-            sb.AppendLine($"    - Protocol: {edge.Data.Protocol}");
-
-            if (!string.IsNullOrEmpty(edge.Data.Auth))
-                sb.AppendLine($"    - Authentication: {edge.Data.Auth}");
-
-            sb.AppendLine($"    - Traffic Weight: {edge.Data.TrafficWeight:F2}");
-            sb.AppendLine($"    - Network Latency: {edge.Data.NetworkLatency}ms");
-        }
-    }
-
-    /// <summary>
-    /// Xây dựng tóm tắt kiến trúc tổng thể
-    /// </summary>
-    private void BuildArchitectureSummary(StringBuilder sb, DiagramContent diagramData)
-    {
-        // Nhóm nodes theo category
-        var nodesByCategory = diagramData.Nodes
-            .GroupBy(n => n.Metadata.Category)
-            .OrderBy(g => g.Key);
-
-        sb.AppendLine("Components by Category:");
-        foreach (var group in nodesByCategory)
-        {
-            sb.AppendLine($"  - {group.Key}: {group.Count()} component(s)");
-            foreach (var node in group)
-            {
-                sb.AppendLine($"    * {node.Metadata.Label}");
-            }
-        }
-
-        sb.AppendLine();
-
-        // Thống kê technologies
-        var allTechnologies = diagramData.Nodes
-            .Where(n => n.Metadata.Technologies != null)
-            .SelectMany(n => n.Metadata.Technologies!)
-            .Distinct()
-            .OrderBy(t => t);
-
-        if (allTechnologies.Any())
-        {
-            sb.AppendLine("Technologies Used:");
-            foreach (var tech in allTechnologies)
-            {
-                var count = diagramData.Nodes.Count(n =>
-                    n.Metadata.Technologies != null && n.Metadata.Technologies.Contains(tech));
-                sb.AppendLine($"  - {tech} (used in {count} component(s))");
-            }
-            sb.AppendLine();
-        }
-
-        // Thống kê protocols
-        var protocols = diagramData.Edges
-            .Where(e => e.Data != null)
-            .Select(e => e.Data!.Protocol)
-            .Distinct()
-            .OrderBy(p => p);
-
-        if (protocols.Any())
-        {
-            sb.AppendLine("Communication Protocols:");
-            foreach (var protocol in protocols)
-            {
-                var count = diagramData.Edges.Count(e => e.Data?.Protocol == protocol);
-                sb.AppendLine($"  - {protocol} ({count} connection(s))");
-            }
-            sb.AppendLine();
-        }
-
-        // Xác định entry points
-        var entryPoints = diagramData.Nodes
-            .Where(n => n.Metadata.Category.Equals("EntryPoint", StringComparison.OrdinalIgnoreCase) ||
-                       n.Metadata.Category.Equals("Entry Point", StringComparison.OrdinalIgnoreCase))
+        var singleMachines = nodes
+            .Where(n => SingleMachineKinds.Contains(n.Kind) && reachable.Contains(n.Id))
+            .Where(n => !(n.Kind == ComponentKind.RelationalDb && Param(n, "readReplicas") > 0))
+            .Select(n => n.Label)
             .ToList();
-
-        if (entryPoints.Any())
+        if (singleMachines.Count > 0)
         {
-            sb.AppendLine("System Entry Points:");
-            foreach (var entry in entryPoints)
-            {
-                sb.AppendLine($"  - {entry.Metadata.Label}");
-            }
-            sb.AppendLine();
+            notes.Add($"Single-instance components on the request path (no redundancy): {string.Join(", ", singleMachines)}");
         }
 
-        // Tính toán độ phức tạp
-        var totalComplexity = CalculateSystemComplexity(diagramData);
-        sb.AppendLine($"System Complexity Score: {totalComplexity:F2}");
-        sb.AppendLine($"  (Based on nodes, edges, and configuration complexity)");
-    }
-
-    /// <summary>
-    /// Tính toán độ phức tạp của hệ thống
-    /// </summary>
-    private double CalculateSystemComplexity(DiagramContent diagramData)
-    {
-        // Công thức đơn giản: nodes + edges * 1.5 + cấu hình phức tạp
-        var nodeComplexity = diagramData.Nodes.Count;
-        var edgeComplexity = diagramData.Edges.Count * 1.5;
-
-        var configComplexity = diagramData.Nodes.Sum(n =>
+        var unreachable = nodes
+            .Where(n => n.Kind != ComponentKind.TrafficSource && !reachable.Contains(n.Id))
+            .Select(n => n.Label)
+            .ToList();
+        if (unreachable.Count > 0)
         {
-            double score = 0;
-            if (n.Metadata.Technologies?.Count > 0) score += n.Metadata.Technologies.Count * 0.5;
-            if (n.Metadata.Props != null) score += 1;
-            if (n.Metadata.Simulation != null) score += 1;
-            if (n.Metadata.Logic != null) score += 1;
-            return score;
+            notes.Add($"Components that receive no traffic from any source: {string.Join(", ", unreachable)}");
+        }
+
+        var zones = nodes.Where(n => !string.IsNullOrWhiteSpace(n.Zone)).Select(n => n.Zone!.ToUpperInvariant()).Distinct().OrderBy(z => z).ToList();
+        notes.Add(zones.Count switch
+        {
+            0 => "No availability zones are assigned.",
+            1 => $"All zoned components are in zone {zones[0]} - a zone outage takes them all down.",
+            _ => $"Components are spread across zones {string.Join(", ", zones)}.",
         });
 
-        return nodeComplexity + edgeComplexity + configComplexity;
+        if (!nodes.Any(n => n.Kind == ComponentKind.Cache || n.Kind == ComponentKind.Cdn))
+        {
+            notes.Add("There is no cache or CDN.");
+        }
+
+        return notes;
     }
+
+    private static HashSet<string> ReachableFromSources(IReadOnlyList<DiagramNode> nodes, IReadOnlyList<DiagramEdge> edges)
+    {
+        var outgoing = edges.GroupBy(e => e.Source).ToDictionary(g => g.Key, g => g.Select(e => e.Target).ToList());
+        var seen = new HashSet<string>();
+        var stack = new Stack<string>(nodes.Where(n => n.Kind == ComponentKind.TrafficSource).Select(n => n.Id));
+        while (stack.Count > 0)
+        {
+            var id = stack.Pop();
+            if (!seen.Add(id)) continue;
+            foreach (var next in outgoing.GetValueOrDefault(id, []))
+            {
+                stack.Push(next);
+            }
+        }
+        return seen;
+    }
+
+    private static double Param(DiagramNode node, string key) =>
+        node.Params is not null && node.Params.TryGetValue(key, out var value) ? value : 0;
+
+    private static string Format(double value) =>
+        value.ToString(value == Math.Floor(value) ? "0" : "0.###", Invariant);
 }

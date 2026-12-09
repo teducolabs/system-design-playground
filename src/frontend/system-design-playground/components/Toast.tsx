@@ -23,21 +23,21 @@ const ToastItem: React.FC<ToastProps> = ({ toast, onClose }) => {
   };
 
   const colors = {
-    success: 'bg-green-500/10 border-green-500/50 text-green-500',
-    error: 'bg-red-500/10 border-red-500/50 text-red-500',
-    info: 'bg-blue-500/10 border-blue-500/50 text-blue-500',
-    warning: 'bg-yellow-500/10 border-yellow-500/50 text-yellow-500',
+    success: 'text-emerald-600',
+    error: 'text-red-600',
+    info: 'text-primary',
+    warning: 'text-amber-600',
   };
 
   return (
     <div
-      className={`flex items-center gap-3 px-4 py-3 rounded-lg border ${colors[toast.type]} backdrop-blur-sm animate-slideIn`}
+      className={`flex items-center gap-3 px-4 py-3 rounded-xl border border-border bg-white shadow-float ${colors[toast.type]} animate-slideIn`}
     >
       {icons[toast.type]}
-      <p className="text-sm font-medium text-white flex-1">{toast.message}</p>
+      <p className="text-[13px] font-medium text-ink flex-1">{toast.message}</p>
       <button
         onClick={() => onClose(toast.id)}
-        className="text-secondary hover:text-white transition-colors"
+        className="text-gray-400 hover:text-ink transition-colors"
       >
         <X className="w-4 h-4" />
       </button>

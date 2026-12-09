@@ -1,51 +1,11 @@
+import type { Diagram } from '../../diagram/model';
+
 /**
  * AI Service Types
  */
 
-/**
- * Backend API DiagramContent format (không phải React Flow format)
- */
-export interface BackendDiagramContent {
-  nodes: Array<{
-    id: string;
-    type: string;
-    metadata: {
-      label: string;
-      category: string;
-      specs: {
-        latencyBase: number;
-        maxThroughput: number;
-        reliability: number;
-      };
-      technologies?: string[];
-      provider?: string;
-      props?: Record<string, any>;
-      simulation?: {
-        processingTimeMs: number;
-        failureRate: number;
-        queueSize?: number;
-        currentLoad?: number;
-      };
-      logic?: {
-        canReceiveFrom: string[];
-        canSendTo: string[];
-      };
-    };
-    position?: { x: number; y: number };
-  }>;
-  edges: Array<{
-    id: string;
-    source: string;
-    target: string;
-    label?: string;
-    data?: {
-      protocol: string;
-      auth?: string;
-      trafficWeight?: number;
-      networkLatency?: number;
-    };
-  }>;
-}
+/** Sơ đồ gửi lên các endpoint AI: đúng định dạng lưu (schema v2) */
+export type BackendDiagramContent = Diagram;
 
 /**
  * Request cho chat endpoint

@@ -1,105 +1,52 @@
-import React from 'react';
-import { User, Bell, Palette, Shield, Monitor } from 'lucide-react';
+import React, { useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { SCRATCH_STORAGE_KEY } from '../stores/useDocumentStore';
+import { toast } from '../components/Toast';
 
+const Row: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
+  <div className="flex items-center justify-between py-2.5 border-b border-border last:border-0">
+    <span className="text-[13px] text-muted">{label}</span>
+    <span className="text-[13px] font-medium text-ink">{value}</span>
+  </div>
+);
+
+/** Thông tin tài khoản (chỉ đọc) và dọn dữ liệu cục bộ */
 export const SettingsPage: React.FC = () => {
+  const { user } = useAuth();
+  const [hasDraft, setHasDraft] = useState(() => localStorage.getItem(SCRATCH_STORAGE_KEY) !== null);
+
   return (
-    <div className="flex-1 bg-background flex overflow-hidden">
-      {/* Settings Sidebar */}
-      <aside className="w-64 bg-surface border-r border-border p-4">
-        <h2 className="text-lg font-bold text-white mb-6 px-2">Settings</h2>
-        <nav className="space-y-1">
-          <button className="w-full flex items-center gap-3 px-3 py-2 bg-primary/10 text-primary rounded-md text-sm font-medium">
-            <User className="w-4 h-4" />
-            Account
+    <div className="flex-1 overflow-y-auto bg-canvas">
+      <div className="max-w-2xl mx-auto px-8 py-8 space-y-6">
+        <h1 className="text-[24px] font-bold text-ink tracking-tight">Settings</h1>
+
+        <section className="bg-white border border-border rounded-2xl p-5">
+          <h2 className="text-[15px] font-semibold text-ink mb-2">Account</h2>
+          <Row label="Name" value={user?.fullName || '—'} />
+          <Row label="Email" value={user?.email ?? '—'} />
+          <Row label="Roles" value={user?.roles?.length ? user.roles.join(', ') : '—'} />
+          <Row label="Member since" value={user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'} />
+        </section>
+
+        <section className="bg-white border border-border rounded-2xl p-5">
+          <h2 className="text-[15px] font-semibold text-ink">Local draft</h2>
+          <p className="text-[13px] text-muted mt-1">
+            Unsaved work in the editor is kept in this browser until you save it to your projects.
+          </p>
+          <button
+            type="button"
+            disabled={!hasDraft}
+            onClick={() => {
+              localStorage.removeItem(SCRATCH_STORAGE_KEY);
+              setHasDraft(false);
+              toast.success('Local draft cleared');
+            }}
+            className="mt-3 h-9 px-4 rounded-lg border border-border text-[13px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            {hasDraft ? 'Clear local draft' : 'No local draft'}
           </button>
-          <button className="w-full flex items-center gap-3 px-3 py-2 text-secondary hover:text-white hover:bg-surface-hover rounded-md text-sm font-medium transition-colors">
-            <Palette className="w-4 h-4" />
-            Appearance
-          </button>
-          <button className="w-full flex items-center gap-3 px-3 py-2 text-secondary hover:text-white hover:bg-surface-hover rounded-md text-sm font-medium transition-colors">
-            <Bell className="w-4 h-4" />
-            Notifications
-          </button>
-          <button className="w-full flex items-center gap-3 px-3 py-2 text-secondary hover:text-white hover:bg-surface-hover rounded-md text-sm font-medium transition-colors">
-            <Shield className="w-4 h-4" />
-            Security
-          </button>
-        </nav>
-      </aside>
-
-      {/* Settings Content */}
-      <main className="flex-1 p-8 overflow-y-auto">
-        <div className="max-w-2xl space-y-8">
-          
-          <section>
-            <h3 className="text-xl font-semibold text-white mb-4">Profile Information</h3>
-            <div className="bg-surface border border-border rounded-lg p-6 space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-purple-500 to-blue-500"></div>
-                <div>
-                  <button className="text-sm bg-surface-hover border border-border text-white px-3 py-1.5 rounded hover:bg-border transition-colors">
-                    Change Avatar
-                  </button>
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-secondary">First Name</label>
-                  <input type="text" className="w-full bg-background border border-border rounded px-3 py-2 text-white text-sm focus:border-primary outline-none" defaultValue="Alex" />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-secondary">Last Name</label>
-                  <input type="text" className="w-full bg-background border border-border rounded px-3 py-2 text-white text-sm focus:border-primary outline-none" defaultValue="Designer" />
-                </div>
-              </div>
-              
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-secondary">Email Address</label>
-                <input type="email" className="w-full bg-background border border-border rounded px-3 py-2 text-white text-sm focus:border-primary outline-none" defaultValue="alex@systemplay.io" />
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <h3 className="text-xl font-semibold text-white mb-4">Editor Preferences</h3>
-            <div className="bg-surface border border-border rounded-lg p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-background rounded">
-                    <Monitor className="w-4 h-4 text-secondary" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-white">Snap to Grid</p>
-                    <p className="text-xs text-secondary">Automatically align nodes to grid lines</p>
-                  </div>
-                </div>
-                <div className="w-9 h-5 bg-primary rounded-full relative cursor-pointer">
-                  <span className="absolute right-0.5 top-0.5 w-4 h-4 bg-white rounded-full"></span>
-                </div>
-              </div>
-
-              <div className="h-px bg-border"></div>
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-background rounded">
-                    <Palette className="w-4 h-4 text-secondary" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-white">High Contrast Edges</p>
-                    <p className="text-xs text-secondary">Improve visibility of connections</p>
-                  </div>
-                </div>
-                <div className="w-9 h-5 bg-border rounded-full relative cursor-pointer">
-                  <span className="absolute left-0.5 top-0.5 w-4 h-4 bg-gray-400 rounded-full"></span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-        </div>
-      </main>
+        </section>
+      </div>
     </div>
   );
 };

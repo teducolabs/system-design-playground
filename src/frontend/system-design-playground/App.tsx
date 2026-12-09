@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React from 'react';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { Header } from './components/Header';
+import { AppHeader } from './components/AppHeader';
 import { ToastContainer } from './components/Toast';
 import { LoginPage } from './pages/LoginPage';
 import { ProjectListPage } from './pages/ProjectListPage';
@@ -10,65 +10,40 @@ import { SettingsPage } from './pages/SettingsPage';
 import { EditorPage } from './pages/EditorPage';
 import { ComparePage } from './pages/ComparePage';
 
-const App: React.FC = () => {
-  const [isSimulating, setIsSimulating] = useState(false);
-  const [exportHandlers, setExportHandlers] = useState<{
-    onExportPng?: () => void;
-    onExportJson?: () => void;
-    onExportK6?: () => void;
-    onSave?: () => void;
-    onSaveVersion?: () => void;
-    onShowVersionHistory?: () => void;
-  }>({});
+/** Khung cho các trang thường: thanh trên + nội dung cuộn */
+const PageShell: React.FC = () => (
+  <div className="flex flex-col h-screen overflow-hidden bg-canvas text-ink font-sans">
+    <AppHeader />
+    <Outlet />
+  </div>
+);
 
-  return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Routes>
-          {/* Public Route - Login */}
-          <Route path="/login" element={<LoginPage />} />
-
-          {/* Protected Routes - Require Authentication */}
-          <Route
-            path="/*"
-            element={
-              <ProtectedRoute>
-                <div className="flex flex-col h-screen overflow-hidden bg-background text-white font-sans">
-                  <Header 
-                    isSimulating={isSimulating}
-                    onToggleSimulate={() => setIsSimulating(prev => !prev)}
-                    onExportPng={exportHandlers.onExportPng}
-                    onExportJson={exportHandlers.onExportJson}
-                    onExportK6={exportHandlers.onExportK6}
-                    onSave={exportHandlers.onSave}
-                    onSaveVersion={exportHandlers.onSaveVersion}
-                    onShowVersionHistory={exportHandlers.onShowVersionHistory}
-                  />
-                  <Routes>
-                    <Route path="/" element={<Navigate to="/projects" replace />} />
-                    <Route path="/projects" element={<ProjectListPage />} />
-                    <Route 
-                      path="/editor" 
-                      element={
-                        <EditorPage 
-                          isSimulating={isSimulating}
-                          setIsSimulating={setIsSimulating}
-                          setExportHandlers={setExportHandlers}
-                        />
-                      } 
-                    />
-                    <Route path="/compare" element={<ComparePage />} />
-                    <Route path="/settings" element={<SettingsPage />} />
-                  </Routes>
-                  <ToastContainer />
-                </div>
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
-      </AuthProvider>
-    </BrowserRouter>
-  );
-};
+const App: React.FC = () => (
+  <BrowserRouter>
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          element={
+            <ProtectedRoute>
+              <Outlet />
+            </ProtectedRoute>
+          }
+        >
+          {/* Editor chiếm toàn màn hình, các thanh điều khiển nổi trên canvas */}
+          <Route path="/editor" element={<EditorPage />} />
+          <Route element={<PageShell />}>
+            <Route path="/" element={<Navigate to="/projects" replace />} />
+            <Route path="/projects" element={<ProjectListPage />} />
+            <Route path="/compare" element={<ComparePage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<Navigate to="/projects" replace />} />
+          </Route>
+        </Route>
+      </Routes>
+      <ToastContainer />
+    </AuthProvider>
+  </BrowserRouter>
+);
 
 export default App;

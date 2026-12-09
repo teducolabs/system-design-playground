@@ -1,3 +1,4 @@
+using FluentAssertions;
 using SystemDesign.Application.Services;
 using SystemDesign.Domain.Enums;
 using SystemDesign.Domain.Models;
@@ -6,227 +7,80 @@ namespace SystemDesign.Tests.Services;
 
 public class PromptBuilderTests
 {
+    private readonly PromptBuilder _builder = new();
+
+    private static DiagramNode Node(string id, ComponentKind kind, string label, Dictionary<string, double>? parameters = null, string? zone = null) =>
+        new(id, kind, id, label, parameters ?? [], zone);
+
+    private static DiagramContent Starter() => new(
+        DiagramContent.CurrentSchemaVersion,
+        [
+            Node("users", ComponentKind.TrafficSource, "Users", new() { ["users"] = 100, ["requestsPerSecond"] = 250, ["timeoutMs"] = 30000 }),
+            Node("lb", ComponentKind.LoadBalancer, "ALB", new() { ["maxConnections"] = 5000, ["overheadMs"] = 1 }, "a"),
+            Node("app", ComponentKind.Server, "App server", new() { ["vcpu"] = 2, ["cpuMsPerRequest"] = 12.5 }, "a"),
+            Node("db", ComponentKind.RelationalDb, "Postgres", new() { ["vcpu"] = 4, ["readReplicas"] = 0 }, "a"),
+            Node("orphan", ComponentKind.Worker, "Report worker"),
+        ],
+        [
+            new DiagramEdge("e1", "users", "lb"),
+            new DiagramEdge("e2", "lb", "app", LatencyMs: 2),
+            new DiagramEdge("e3", "app", "db"),
+        ]);
+
     [Fact]
-    public void BuildFromDiagram_ShouldGenerateDetailedPrompt()
+    public void BuildFromDiagram_DescribesLoadComponentsAndFlow()
     {
-        // Arrange
-        var builder = new PromptBuilder();
+        var prompt = _builder.BuildFromDiagram(Starter());
 
-        var diagramData = new DiagramContent(
-            Metadata: new DiagramMetadata(
-                Id: "test-diagram-1",
-                Name: "Test Architecture",
-                Description: "Test diagram for unit tests",
-                CreatedAt: DateTime.UtcNow,
-                UpdatedAt: DateTime.UtcNow,
-                Version: 1,
-                CreatedBy: "test-user",
-                Tags: new List<string> { "test", "architecture" }
-            ),
-            Nodes: new List<NodeModel>
-            {
-                new NodeModel(
-                    Id: "node_1",
-                    Type: "customNode",
-                    Metadata: new NodeMetadata(
-                        Label: "API Gateway",
-                        Category: "TrafficManager",
-                        Specs: new NodeSpecs(
-                            LatencyBase: 10,
-                            MaxThroughput: 5000,
-                            Reliability: 0.999
-                        ),
-                        Technologies: new List<string> { "NGINX", "Kong" },
-                        Provider: "AWS",
-                        Logic: new NodeLogic(
-                            CanReceiveFrom: new List<string> { "client", "loadBalancer" },
-                            CanSendTo: new List<string> { "microservice", "database" }
-                        ),
-                        Props: new TechnicalProps(
-                            InstanceCount: 3,
-                            IsClustered: true,
-                            Region: "us-east-1"
-                        ),
-                        Simulation: new SimulationProps(
-                            ProcessingTimeMs: 5,
-                            FailureRate: 0.001,
-                            QueueSize: 100
-                        )
-                    ),
-                    Position: new Position(100, 100)
-                ),
-                new NodeModel(
-                    Id: "node_2",
-                    Type: "customNode",
-                    Metadata: new NodeMetadata(
-                        Label: "User Service",
-                        Category: "Compute",
-                        Specs: new NodeSpecs(
-                            LatencyBase: 50,
-                            MaxThroughput: 1000,
-                            Reliability: 0.995
-                        ),
-                        Technologies: new List<string> { "Node.js", "Express" },
-                        Provider: "AWS",
-                        Props: new TechnicalProps(
-                            InstanceCount: 5,
-                            IsClustered: true,
-                            Region: "us-east-1"
-                        ),
-                        Simulation: new SimulationProps(
-                            ProcessingTimeMs: 20,
-                            FailureRate: 0.005
-                        )
-                    ),
-                    Position: new Position(300, 100)
-                ),
-                new NodeModel(
-                    Id: "node_3",
-                    Type: "customNode",
-                    Metadata: new NodeMetadata(
-                        Label: "PostgreSQL",
-                        Category: "Storage",
-                        Specs: new NodeSpecs(
-                            LatencyBase: 5,
-                            MaxThroughput: 10000,
-                            Reliability: 0.9999
-                        ),
-                        Technologies: new List<string> { "PostgreSQL" },
-                        Provider: "AWS RDS",
-                        Props: new TechnicalProps(
-                            InstanceCount: 1,
-                            IsClustered: false,
-                            BackupPolicy: "Daily",
-                            Region: "us-east-1"
-                        )
-                    ),
-                    Position: new Position(500, 100)
-                )
-            },
-            Edges: new List<EdgeModel>
-            {
-                new EdgeModel(
-                    Id: "edge_1",
-                    Source: "node_1",
-                    Target: "node_2",
-                    Type: "smoothstep",
-                    Data: new EdgeData(
-                        Protocol: "HTTPS",
-                        Auth: "JWT",
-                        TrafficWeight: 1.0,
-                        NetworkLatency: 5
-                    )
-                ),
-                new EdgeModel(
-                    Id: "edge_2",
-                    Source: "node_2",
-                    Target: "node_3",
-                    Type: "smoothstep",
-                    Data: new EdgeData(
-                        Protocol: "TCP",
-                        Auth: "Password",
-                        TrafficWeight: 0.8,
-                        NetworkLatency: 2
-                    )
-                )
-            }
-        );
-
-        // Act
-        var prompt = builder.BuildFromDiagram(diagramData);
-
-        // Assert
-        Assert.NotNull(prompt);
-        Assert.NotEmpty(prompt);
-
-        // Kiểm tra các phần chính của prompt
-        Assert.Contains("Total Components: 3", prompt);
-        Assert.Contains("Total Connections: 2", prompt);
-
-        // Kiểm tra mô tả nodes
-        Assert.Contains("API Gateway", prompt);
-        Assert.Contains("User Service", prompt);
-        Assert.Contains("PostgreSQL", prompt);
-
-        // Kiểm tra technologies
-        Assert.Contains("NGINX", prompt);
-        Assert.Contains("Node.js", prompt);
-
-        // Kiểm tra protocol
-        Assert.Contains("HTTPS", prompt);
-        Assert.Contains("JWT", prompt);
-
-        // In ra prompt để kiểm tra trực quan
-        Console.WriteLine(prompt);
+        prompt.Should().Contain("Components: 5, connections: 3");
+        prompt.Should().Contain("Users: 250 req/s from 100 concurrent users, client timeout 30000 ms -> ALB");
+        prompt.Should().Contain("App server [app]: single server / VM / container");
+        prompt.Should().Contain("cpuMsPerRequest=12.5, vcpu=2");
+        prompt.Should().Contain("ALB -> App server (+2 ms network)");
+        prompt.Should().Contain("App server -> Postgres");
     }
 
     [Fact]
-    public void BuildFromDiagram_EmptyDiagram_ShouldHandleGracefully()
+    public void StructuralNotes_FlagSinglePointsOfFailureAndOrphans()
     {
-        // Arrange
-        var builder = new PromptBuilder();
-        var emptyDiagram = new DiagramContent(
-            Metadata: new DiagramMetadata(
-                Id: "empty-diagram",
-                Name: "Empty Diagram",
-                Description: null,
-                CreatedAt: DateTime.UtcNow,
-                UpdatedAt: DateTime.UtcNow,
-                Version: 1
-            ),
-            Nodes: new List<NodeModel>(),
-            Edges: new List<EdgeModel>()
-        );
+        var diagram = Starter();
+        var notes = PromptBuilder.StructuralNotes(diagram.Nodes, diagram.Edges);
 
-        // Act
-        var prompt = builder.BuildFromDiagram(emptyDiagram);
-
-        // Assert
-        Assert.NotNull(prompt);
-        Assert.Contains("Total Components: 0", prompt);
-        Assert.Contains("Total Connections: 0", prompt);
+        notes.Should().Contain(n => n.Contains("no redundancy") && n.Contains("App server") && n.Contains("Postgres"));
+        notes.Should().Contain(n => n.Contains("receive no traffic") && n.Contains("Report worker"));
+        notes.Should().Contain(n => n.Contains("zone A"));
+        notes.Should().Contain("There is no cache or CDN.");
     }
 
     [Fact]
-    public void BuildFromDiagram_MinimalNode_ShouldGenerateBasicPrompt()
+    public void StructuralNotes_ReplicaDatabaseIsNotSinglePoint()
     {
-        // Arrange
-        var builder = new PromptBuilder();
-        var minimalDiagram = new DiagramContent(
-            Metadata: new DiagramMetadata(
-                Id: "minimal-diagram",
-                Name: "Minimal Diagram",
-                Description: null,
-                CreatedAt: DateTime.UtcNow,
-                UpdatedAt: DateTime.UtcNow,
-                Version: 1
-            ),
-            Nodes: new List<NodeModel>
-            {
-                new NodeModel(
-                    Id: "node_1",
-                    Type: "customNode",
-                    Metadata: new NodeMetadata(
-                        Label: "Simple Service",
-                        Category: "Compute",
-                        Specs: new NodeSpecs(
-                            LatencyBase: 10,
-                            MaxThroughput: 100,
-                            Reliability: 0.99
-                        )
-                    )
-                )
-            },
-            Edges: new List<EdgeModel>()
-        );
+        var diagram = Starter();
+        var nodes = diagram.Nodes.Select(n => n.Id == "db" ? n with { Params = new() { ["readReplicas"] = 2 } } : n).ToList();
 
-        // Act
-        var prompt = builder.BuildFromDiagram(minimalDiagram);
+        var notes = PromptBuilder.StructuralNotes(nodes, diagram.Edges);
 
-        // Assert
-        Assert.NotNull(prompt);
-        Assert.Contains("Simple Service", prompt);
-        Assert.Contains("Compute", prompt);
-        Assert.Contains("Latency Base: 10ms", prompt);
+        notes.Single(n => n.Contains("no redundancy")).Should().NotContain("Postgres");
+    }
+
+    [Fact]
+    public void BuildFromDiagram_MarksAsyncEdgesFromMessaging()
+    {
+        var diagram = new DiagramContent(2,
+            [
+                Node("q", ComponentKind.Queue, "Orders queue"),
+                Node("w", ComponentKind.Worker, "Worker"),
+            ],
+            [new DiagramEdge("e", "q", "w")]);
+
+        _builder.BuildFromDiagram(diagram).Should().Contain("Orders queue -> Worker (async)");
+    }
+
+    [Fact]
+    public void BuildFromDiagram_EmptyDiagram_DoesNotThrow()
+    {
+        var prompt = _builder.BuildFromDiagram(new DiagramContent(2, [], []));
+
+        prompt.Should().Contain("No traffic source is defined.");
     }
 }

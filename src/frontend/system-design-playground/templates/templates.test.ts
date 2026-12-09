@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { TEMPLATES } from './templates';
 import { buildTemplateDiagram } from './buildTemplate';
 import { findComponent } from '../catalog';
-import { fromNodeModel } from '../diagram/nodeFactory';
-import { buildSimGraph } from '../simulation/graph';
+import { diagramToSimGraph } from '../diagram/compare';
 import { SimulationEngine, TICK_SECONDS } from '../simulation/engine';
 import type { SimEvent, SimSnapshot } from '../simulation/types';
-import type { SystemEdge } from '../diagram.schema';
 
 interface Run {
   /** Snapshot ở mỗi giây mô phỏng, index = giây */
@@ -17,7 +15,7 @@ interface Run {
 function runTemplate(id: string): Run {
   const template = TEMPLATES.find((t) => t.id === id)!;
   const diagram = buildTemplateDiagram(template);
-  const graph = buildSimGraph(diagram.nodes.map(fromNodeModel), diagram.edges as unknown as SystemEdge[]);
+  const graph = diagramToSimGraph(diagram);
   const engine = new SimulationEngine(graph, { seed: 1, loadProfile: template.loadProfile, script: template.script });
   const at: SimSnapshot[] = [engine.snapshot()];
   const events: SimEvent[] = [];
@@ -55,9 +53,9 @@ describe('templates', () => {
     const template = TEMPLATES.find((t) => t.id === 'cached-web-app')!;
     const diagram = buildTemplateDiagram(template);
     const db = diagram.nodes.find((n) => n.id === 'db')!;
-    expect(db.metadata.kind).toBe('relationalDb');
-    expect(db.metadata.params?.vcpu).toBe(1);
-    expect(db.metadata.label).toBe('RDS PostgreSQL');
+    expect(db.kind).toBe('relationalDb');
+    expect(db.params.vcpu).toBe(1);
+    expect(db.label).toBe('RDS PostgreSQL');
   });
 
   it('side project: CPU bão hoà rồi crash vì hết bộ nhớ, sau đó tự khởi động lại', () => {

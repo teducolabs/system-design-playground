@@ -25,6 +25,9 @@ public sealed class UpdateDiagramHandler(IRepository<Diagram> repository)
 {
     public async Task<Result<DiagramDto>> Handle(UpdateDiagramCommand request, CancellationToken cancellationToken)
     {
+        if (DiagramContentValidator.Validate(request.JsonData) is { } invalid)
+            return Result<DiagramDto>.Failure(invalid);
+
         try
         {
             var diagram = await repository.GetByIdAsync(request.Id, cancellationToken);

@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => {
         include: ['**/*.test.ts'],
         // exportK6.test.ts viết cho jest và chưa từng chạy được (repo chưa có test runner);
         // một case trong đó đang sai với code hiện tại - cần sửa riêng trước khi bật lại
-        exclude: ['node_modules/**', 'dist/**', 'utils/exportK6.test.ts'],
+        exclude: ['node_modules/**', 'dist/**'],
       }
     };
 });

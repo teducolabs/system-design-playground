@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import 'reactflow/dist/style.css';
 import App from './App';
 import { validateCatalog } from './catalog';
 
@@ -20,4 +21,4 @@ root.render(
   <React.StrictMode>
     <App />
   </React.StrictMode>
-);
+);

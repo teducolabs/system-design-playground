@@ -121,6 +121,10 @@ export interface NodeLiveStats {
 export interface EdgeLiveStats {
   /** Request (hoặc message) đi qua kết nối mỗi giây */
   rps: number;
+  /** Response thành công trả về theo chiều ngược lại mỗi giây; 0 với kết nối bất đồng bộ */
+  responseRps: number;
+  /** Kết nối từ queue/topic/stream tới consumer: không có response */
+  async: boolean;
 }
 
 export interface GlobalLiveStats {

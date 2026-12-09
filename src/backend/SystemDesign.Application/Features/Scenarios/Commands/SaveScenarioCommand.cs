@@ -28,6 +28,9 @@ public sealed class SaveScenarioHandler(IRepository<Scenario> scenarioRepository
 {
     public async Task<Result<ScenarioDto>> Handle(SaveScenarioCommand request, CancellationToken cancellationToken)
     {
+        if (DiagramContentValidator.Validate(request.ContentJson) is { } invalid)
+            return Result<ScenarioDto>.Failure(invalid);
+
         try
         {
             // Kiểm tra Diagram có tồn tại không

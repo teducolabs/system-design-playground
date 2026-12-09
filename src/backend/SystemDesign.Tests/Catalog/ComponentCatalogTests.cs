@@ -60,41 +60,46 @@ public class ComponentCatalogTests
     }
 
     [Fact]
-    public void NodeMetadata_ShouldRoundTripKindAndParams()
+    public void DiagramContent_ShouldRoundTripFrontendJson()
     {
+        // Đúng định dạng frontend gửi (diagram/model.ts, schema v2)
         const string json = """
             {
-              "label": "Primary DB",
-              "category": "Storage",
-              "specs": { "latencyBase": 5, "maxThroughput": 1000, "reliability": 0.99 },
-              "kind": "relationalDb",
-              "componentId": "aws-rds",
-              "params": { "vcpu": 4, "queryMs": 5.5, "maxConnections": 200 }
+              "schemaVersion": 2,
+              "nodes": [
+                { "id": "db", "kind": "relationalDb", "componentId": "aws-rds", "label": "Primary DB",
+                  "params": { "vcpu": 4, "queryMs": 5.5, "maxConnections": 200 }, "zone": "a", "position": { "x": 760, "y": 0 } },
+                { "id": "users", "kind": "trafficSource", "componentId": "users", "label": "Users",
+                  "params": { "users": 100, "requestsPerSecond": 100 }, "position": { "x": 0, "y": 0 } }
+              ],
+              "edges": [ { "id": "users->db", "source": "users", "target": "db", "latencyMs": 2 } ]
             }
             """;
 
-        var metadata = JsonSerializer.Deserialize<NodeMetadata>(json, JsonConfig.CompactOptions);
+        var diagram = JsonSerializer.Deserialize<DiagramContent>(json, JsonSerializerOptions.Web);
 
-        metadata.Should().NotBeNull();
-        metadata!.Kind.Should().Be(ComponentKind.RelationalDb);
-        metadata.ComponentId.Should().Be("aws-rds");
-        metadata.Params.Should().ContainKey("queryMs").WhoseValue.Should().Be(5.5);
+        diagram.Should().NotBeNull();
+        diagram!.SchemaVersion.Should().Be(2);
+        var db = diagram.Nodes[0];
+        db.Kind.Should().Be(ComponentKind.RelationalDb);
+        db.Params.Should().ContainKey("queryMs").WhoseValue.Should().Be(5.5);
+        db.Position.Should().Be(new Position(760, 0));
+        diagram.Edges[0].Weight.Should().BeNull();
+        diagram.Edges[0].LatencyMs.Should().Be(2);
 
-        var roundTrip = JsonSerializer.Serialize(metadata, JsonConfig.CompactOptions);
+        var roundTrip = JsonSerializer.Serialize(diagram, JsonConfig.CompactOptions);
         roundTrip.Should().Contain("\"kind\":\"relationalDb\"");
+        roundTrip.Should().Contain("\"kind\":\"trafficSource\"");
+        roundTrip.Should().NotContain("\"weight\"");
     }
 
     [Fact]
-    public void NodeMetadata_WithoutKind_ShouldStillDeserialize()
+    public void DiagramContent_WithUnknownKind_ShouldFail()
     {
-        const string legacyJson = """
-            { "label": "Old node", "category": "Compute", "specs": { "latencyBase": 10, "maxThroughput": 1000, "reliability": 0.99 } }
-            """;
+        const string json = """{ "schemaVersion": 2, "nodes": [ { "id": "x", "kind": "mainframe", "componentId": "x", "label": "X", "params": {} } ], "edges": [] }""";
 
-        var metadata = JsonSerializer.Deserialize<NodeMetadata>(legacyJson, JsonConfig.CompactOptions);
+        var act = () => JsonSerializer.Deserialize<DiagramContent>(json, JsonSerializerOptions.Web);
 
-        metadata.Should().NotBeNull();
-        metadata!.Kind.Should().BeNull();
-        metadata.Params.Should().BeNull();
+        act.Should().Throw<JsonException>();
     }
 }

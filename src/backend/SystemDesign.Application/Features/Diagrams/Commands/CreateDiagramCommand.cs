@@ -25,6 +25,9 @@ public sealed class CreateDiagramHandler(IRepository<Diagram> repository)
 {
     public async Task<Result<DiagramDto>> Handle(CreateDiagramCommand request, CancellationToken cancellationToken)
     {
+        if (DiagramContentValidator.Validate(request.JsonData) is { } invalid)
+            return Result<DiagramDto>.Failure(invalid);
+
         try
         {
             var diagram = new Diagram
