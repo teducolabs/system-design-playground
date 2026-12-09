@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useReactFlow } from 'reactflow';
-import { ChevronDown, ChevronLeft, ChevronRight, Clock, LayoutGrid, Layers, Search, Zap } from 'lucide-react';
+import { BookOpen, Boxes, ChevronDown, ChevronRight, Clock, Layers, Search, Zap } from 'lucide-react';
 import { COMPONENTS, GROUPS, LIBRARY_DRAG_MIME, SECTIONS, getKind, type CatalogComponent } from '../../catalog';
 import { TEMPLATES, type ArchitectureTemplate, type TemplateTier } from '../../templates/templates';
 import { useDiagramStore } from '../../stores/useDiagramStore';
 import { useLiveSimStore } from '../../stores/useLiveSimStore';
-import { FloatingPanel, KindIcon, Kbd } from './ui';
+import { CANVAS_ELEMENT_ID } from './EditorCanvas';
+import { KindIcon, Kbd } from './ui';
 
 const ALL = 'all';
-const TEMPLATES_TAB = 'templates';
+
+export type SidebarMode = 'components' | 'blueprints';
 const groupLabel = new Map(GROUPS.map((g) => [g.id, g.label]));
 const sectionLabel = new Map(SECTIONS.map((s) => [s.id, s.label]));
 
@@ -89,10 +91,40 @@ const TemplateCard: React.FC<{ template: ArchitectureTemplate }> = ({ template }
   );
 };
 
-/** Thư viện thành phần nổi bên trái: tìm kiếm, lọc theo vai trò (section), danh sách xếp theo nhà cung cấp; tab Blueprints */
-export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ collapsed, onToggle }) => {
+const RAIL_ITEMS: { mode: SidebarMode; label: string; icon: React.ReactNode }[] = [
+  { mode: 'components', label: 'Components', icon: <Boxes className="w-[18px] h-[18px]" /> },
+  { mode: 'blueprints', label: 'Blueprints', icon: <BookOpen className="w-[18px] h-[18px]" /> },
+];
+
+/** Thanh icon dọc sát lề trái: chọn nội dung sidebar; bấm lại mục đang mở để thu sidebar */
+export const SideRail: React.FC<{ mode: SidebarMode | null; onChange: (mode: SidebarMode | null) => void }> = ({ mode, onChange }) => (
+  <nav className="w-12 shrink-0 border-r border-border bg-surface flex flex-col items-center gap-1 py-2" aria-label="Sidebar">
+    {RAIL_ITEMS.map((item) => {
+      const active = mode === item.mode;
+      return (
+        <button
+          key={item.mode}
+          type="button"
+          onClick={() => onChange(active ? null : item.mode)}
+          aria-pressed={active}
+          title={active ? `Hide ${item.label.toLowerCase()}` : item.label}
+          className={`relative w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
+            active ? 'bg-blue-50 text-primary' : 'text-muted hover:text-ink hover:bg-gray-100'
+          }`}
+        >
+          {active && <span className="absolute -left-1.5 top-2 bottom-2 w-0.5 rounded-full bg-primary" />}
+          {item.icon}
+        </button>
+      );
+    })}
+  </nav>
+);
+
+/** Sidebar trái gắn cố định: danh sách thành phần (lọc theo vai trò, xếp theo nhà cung cấp) hoặc blueprints */
+export const LibraryPanel: React.FC<{ mode: SidebarMode }> = ({ mode }) => {
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<string>(ALL);
+  const blueprints = mode === 'blueprints';
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
   const searchRef = useRef<HTMLInputElement>(null);
   const addComponent = useDiagramStore((s) => s.addComponent);
@@ -105,12 +137,11 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
       const target = event.target as HTMLElement;
       if (event.key !== '/' || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       event.preventDefault();
-      if (collapsed) onToggle();
-      setTimeout(() => searchRef.current?.focus());
+      searchRef.current?.focus();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [collapsed, onToggle]);
+  }, []);
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -130,32 +161,19 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
   }, [tab, term]);
 
   const addAtCenter = (component: CatalogComponent) => {
-    const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    const box = document.getElementById(CANVAS_ELEMENT_ID)?.getBoundingClientRect();
+    const center = screenToFlowPosition(
+      box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+    );
     addComponent(component.id, { x: center.x - 114, y: center.y - 40 });
   };
 
-  if (collapsed) {
-    return (
-      <FloatingPanel className="absolute top-4 left-4 z-20 p-1">
-        <button type="button" onClick={onToggle} className="flex items-center gap-2 px-2.5 py-1.5 text-[13px] font-semibold text-ink" title="Open component list">
-          <LayoutGrid className="w-4 h-4 text-muted" />
-          Components
-          <ChevronRight className="w-4 h-4 text-muted" />
-        </button>
-      </FloatingPanel>
-    );
-  }
-
   return (
-    <FloatingPanel className="absolute top-4 left-4 bottom-4 z-20 w-[264px] flex flex-col overflow-hidden">
-      <div className="px-4 pt-3.5 pb-3 space-y-3 border-b border-border">
-        <div className="flex items-center gap-2">
-          <LayoutGrid className="w-4 h-4 text-muted" />
-          <span className="text-[14px] font-semibold text-ink">Components</span>
-          <span className="text-[11px] px-1.5 rounded-md bg-gray-100 text-muted">{COMPONENTS.length}</span>
-          <button type="button" onClick={onToggle} className="ml-auto text-muted hover:text-ink" title="Collapse component list">
-            <ChevronLeft className="w-4 h-4" />
-          </button>
+    <aside className="w-[272px] shrink-0 border-r border-border bg-surface flex flex-col min-h-0">
+      <div className="px-3.5 pt-3 pb-3 space-y-2.5 border-b border-border">
+        <div className="flex items-baseline justify-between">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{blueprints ? 'Blueprints' : 'Components'}</span>
+          <span className="text-[11px] text-gray-400 tabular-nums">{blueprints ? templateCount : total}</span>
         </div>
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -164,22 +182,23 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && (e.target as HTMLInputElement).blur()}
-            placeholder="Find a component, e.g. Kafka or S3"
+            placeholder={blueprints ? 'Find a blueprint' : 'Find a component, e.g. Kafka or S3'}
             className="w-full h-9 pl-8 pr-8 rounded-lg border border-border bg-white text-[13px] text-ink placeholder-gray-400 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
           />
           <span className="absolute right-2 top-1/2 -translate-y-1/2"><Kbd>/</Kbd></span>
         </div>
+        {!blueprints && (
         <div className="flex flex-wrap gap-1.5">
           <Chip active={tab === ALL} onClick={() => setTab(ALL)} label="All" count={total} />
           {SECTIONS.map((section) => (
             <Chip key={section.id} active={tab === section.id} onClick={() => setTab(section.id)} label={section.label} count={counts.get(section.id) ?? 0} />
           ))}
-          <Chip active={tab === TEMPLATES_TAB} onClick={() => setTab(TEMPLATES_TAB)} label="Blueprints" count={templateCount} />
         </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto py-2">
-        {tab === TEMPLATES_TAB ? (
+        {blueprints ? (
           <div className="px-3 space-y-2">
             <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-muted">Reference architectures — load one and press Run</p>
             {TEMPLATES.filter((t) => matchesTemplate(t, term)).map((template) => (
@@ -232,6 +251,7 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
         )}
       </div>
 
+      {!blueprints && (
       <div className="px-4 py-2.5 border-t border-border text-[11px] text-muted space-y-0.5">
         <div className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -241,6 +261,7 @@ export const LibraryPanel: React.FC<{ collapsed: boolean; onToggle: () => void }
           Tip: click a wire, then <Kbd>Delete</Kbd> to cut it.
         </div>
       </div>
-    </FloatingPanel>
+      )}
+    </aside>
   );
 };

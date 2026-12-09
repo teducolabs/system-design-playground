@@ -25,11 +25,11 @@ import { SPEED_OPTIONS, useLiveSimStore } from '../../stores/useLiveSimStore';
 import { useDocumentStore, useIsDirty } from '../../stores/useDocumentStore';
 import { LOAD_PROFILES, isLoadProfileId } from '../../simulation/loadProfiles';
 import { useAuth } from '../../contexts/AuthContext';
-import { Divider, FloatingPanel, IconButton, Popover } from './ui';
-import { EventLog, SimulationSettings } from './SimPopovers';
+import { Divider, IconButton, Popover } from './ui';
+import { SimulationSettings } from './SimPopovers';
 
-/** Thanh điều khiển mô phỏng: chạy/tạm dừng, đặt lại, tốc độ, kịch bản tải, chụp ảnh, sự kiện, cài đặt */
-export const SimBar: React.FC<{ onExportPng: () => void }> = ({ onExportPng }) => {
+/** Phần trái của header: logo, điều khiển mô phỏng (chạy/tạm dừng, đặt lại, tốc độ, kịch bản tải), chụp ảnh, sự kiện, cài đặt */
+export const SimBar: React.FC<{ onExportPng: () => void; onShowEvents: () => void }> = ({ onExportPng, onShowEvents }) => {
   const status = useLiveSimStore((s) => s.status);
   const speed = useLiveSimStore((s) => s.speed);
   const play = useLiveSimStore((s) => s.play);
@@ -41,12 +41,12 @@ export const SimBar: React.FC<{ onExportPng: () => void }> = ({ onExportPng }) =
   const multiplier = useLiveSimStore((s) => s.snapshot?.loadMultiplier ?? 1);
   const unreadEvents = useLiveSimStore((s) => s.unreadEvents);
   const failedZones = useLiveSimStore((s) => s.failedZones);
-  const [popover, setPopover] = useState<'settings' | 'events' | null>(null);
+  const [popover, setPopover] = useState<'settings' | null>(null);
   const closePopover = useCallback(() => setPopover(null), []);
   const running = status === 'running';
 
   return (
-    <FloatingPanel className="flex items-center gap-1 p-1.5">
+    <div className="flex items-center gap-1 min-w-0">
       <Link to="/projects" className="flex items-center gap-2 pl-1.5 pr-2" title="All projects">
         <span className="w-7 h-7 rounded-lg bg-ink flex items-center justify-center">
           <Network className="w-4 h-4 text-white" />
@@ -114,11 +114,7 @@ export const SimBar: React.FC<{ onExportPng: () => void }> = ({ onExportPng }) =
         <Camera className="w-4 h-4" />
       </IconButton>
       <div className="relative">
-        <IconButton
-          label="Events"
-          active={popover === 'events'}
-          onClick={() => setPopover((p) => (p === 'events' ? null : 'events'))}
-        >
+        <IconButton label="Show events" onClick={onShowEvents}>
           <Bell className="w-4 h-4" />
           {unreadEvents > 0 && (
             <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-[10px] font-bold text-white flex items-center justify-center">
@@ -126,11 +122,6 @@ export const SimBar: React.FC<{ onExportPng: () => void }> = ({ onExportPng }) =
             </span>
           )}
         </IconButton>
-        {popover === 'events' && (
-          <Popover onClose={closePopover} align="left">
-            <EventLog />
-          </Popover>
-        )}
       </div>
       <div className="relative">
         <IconButton
@@ -146,7 +137,7 @@ export const SimBar: React.FC<{ onExportPng: () => void }> = ({ onExportPng }) =
           </Popover>
         )}
       </div>
-    </FloatingPanel>
+    </div>
   );
 };
 
@@ -180,7 +171,7 @@ const MenuItem: React.FC<{ icon: React.ReactNode; label: string; hint?: string; 
   </button>
 );
 
-/** Thanh dự án bên phải: tên sơ đồ, trạng thái lưu, Save, AI, menu thêm, tài khoản */
+/** Phần phải của header: tên sơ đồ, trạng thái lưu, Save, AI, menu thêm, tài khoản */
 export const ProjectBar: React.FC<ProjectActions> = (actions) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -204,7 +195,7 @@ export const ProjectBar: React.FC<ProjectActions> = (actions) => {
     .join('');
 
   return (
-    <FloatingPanel className="flex items-center gap-1 p-1.5">
+    <div className="flex items-center gap-1 min-w-0">
       <IconButton label="All projects" onClick={() => navigate('/projects')}>
         <FolderOpen className="w-4 h-4" />
       </IconButton>
@@ -301,6 +292,6 @@ export const ProjectBar: React.FC<ProjectActions> = (actions) => {
           </Popover>
         )}
       </div>
-    </FloatingPanel>
+    </div>
   );
 };

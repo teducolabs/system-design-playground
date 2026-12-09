@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ReactFlowProvider } from 'reactflow';
-import { Loader2 } from 'lucide-react';
+import { Loader2, MousePointerClick } from 'lucide-react';
 import { EditorCanvas } from '../components/editor/EditorCanvas';
-import { LibraryPanel } from '../components/editor/LibraryPanel';
+import { LibraryPanel, SideRail, type SidebarMode } from '../components/editor/LibraryPanel';
 import { PropertiesPanel } from '../components/editor/PropertiesPanel';
 import { LessonCard } from '../components/editor/LessonCard';
-import { StatsBar } from '../components/editor/StatsBar';
+import { BottomDock, type DockTab } from '../components/editor/BottomDock';
 import { ProjectBar, SimBar } from '../components/editor/TopBar';
 import { SaveDiagramDialog, SaveVersionDialog } from '../components/editor/Dialogs';
 import { VersionHistoryDialog } from '../components/editor/VersionHistoryDialog';
@@ -52,7 +52,13 @@ const EditorLayout: React.FC = () => {
   const diagramId = useDocumentStore((s) => s.diagramId);
   const loading = useDocumentStore((s) => s.loading);
   const loadError = useDocumentStore((s) => s.loadError);
-  const [libraryCollapsed, setLibraryCollapsed] = useState(false);
+  const [sidebar, setSidebar] = useState<SidebarMode | null>('components');
+  const [dockTab, setDockTab] = useState<DockTab>('metrics');
+  const [dockOpen, setDockOpen] = useState(true);
+  const showDockTab = useCallback((tab: DockTab) => {
+    setDockTab(tab);
+    setDockOpen(true);
+  }, []);
   const [dialog, setDialog] = useState<DialogId>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -171,35 +177,35 @@ const EditorLayout: React.FC = () => {
   }, [save]);
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-canvas text-ink font-sans">
-      <EditorCanvas />
+    <div className="relative h-screen w-screen overflow-hidden flex flex-col bg-canvas text-ink font-sans">
+      <header className="relative z-30 h-12 shrink-0 flex items-center justify-between gap-3 px-2 border-b border-border bg-surface">
+        <SimBar onExportPng={exportPng} onShowEvents={() => showDockTab('events')} />
+        <ProjectBar
+          onSave={save}
+          onSaveVersion={() => setDialog('version')}
+          onHistory={() => setDialog('history')}
+          onExportJson={exportJson}
+          onImportJson={() => importRef.current?.click()}
+          onExportK6={exportK6}
+          onAnalyze={() => setDialog('ai')}
+        />
+      </header>
 
-      <LibraryPanel collapsed={libraryCollapsed} onToggle={() => setLibraryCollapsed((c) => !c)} />
+      <div className="flex-1 min-h-0 flex">
+        <SideRail mode={sidebar} onChange={setSidebar} />
+        {sidebar && <LibraryPanel mode={sidebar} />}
 
-      <div
-        className={`absolute top-4 right-4 z-30 flex items-start justify-between gap-3 pointer-events-none ${libraryCollapsed ? 'left-[150px]' : 'left-[296px]'}`}
-      >
-        <div className="pointer-events-auto">
-          <SimBar onExportPng={exportPng} />
-        </div>
-        <div className="pointer-events-auto">
-          <ProjectBar
-            onSave={save}
-            onSaveVersion={() => setDialog('version')}
-            onHistory={() => setDialog('history')}
-            onExportJson={exportJson}
-            onImportJson={() => importRef.current?.click()}
-            onExportK6={exportK6}
-            onAnalyze={() => setDialog('ai')}
-          />
-        </div>
+        <main className="flex-1 min-w-0 flex flex-col">
+          <div className="relative flex-1 min-h-0">
+            <EditorCanvas />
+          </div>
+          <BottomDock tab={dockTab} open={dockOpen} onTabChange={showDockTab} onToggle={() => setDockOpen((o) => !o)} />
+        </main>
+
+        <aside className="w-[300px] shrink-0 border-l border-border bg-surface flex flex-col min-h-0" aria-label="Inspector">
+          {selectedNode ? <PropertiesPanel node={selectedNode} /> : <InspectorIdle />}
+        </aside>
       </div>
-
-      <div className="absolute top-[76px] right-4 bottom-4 z-20 flex flex-col pointer-events-none">
-        <div className="pointer-events-auto max-h-full flex">{selectedNode ? <PropertiesPanel node={selectedNode} /> : <LessonCard />}</div>
-      </div>
-
-      <StatsBar />
 
       {(loading || loadError) && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-canvas/70 backdrop-blur-sm">
@@ -247,7 +253,20 @@ const EditorLayout: React.FC = () => {
   );
 };
 
-/** Trang editor: canvas toàn màn hình với các panel nổi */
+/** Inspector khi chưa chọn node: bài học của blueprint đang mở, hoặc hướng dẫn ngắn */
+const InspectorIdle: React.FC = () => {
+  const hasLesson = useLiveSimStore((s) => s.activeTemplate !== null);
+  if (hasLesson) return <LessonCard />;
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 text-center">
+      <MousePointerClick className="w-6 h-6 text-gray-300" />
+      <p className="text-[13px] font-medium text-ink">Nothing selected</p>
+      <p className="text-[12px] text-muted leading-snug">Click a component on the canvas to tune its parameters, inject faults or duplicate it.</p>
+    </div>
+  );
+};
+
+/** Trang editor: header, rail + sidebar trái, canvas với dock dưới, inspector phải */
 export const EditorPage: React.FC = () => (
   <ReactFlowProvider>
     <EditorLayout />

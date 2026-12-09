@@ -19,13 +19,16 @@ import { FlowEdge } from './FlowEdge';
 const nodeTypes = { [NODE_TYPE]: ComponentNode };
 const edgeTypes = { [EDGE_TYPE]: FlowEdge };
 
-/** Vùng bị các panel nổi che (thư viện bên trái, thanh trên, panel phải, thanh số liệu dưới) */
-const INSETS = { left: 296, right: 340, top: 76, bottom: 90 };
+/** Lề khi canh sơ đồ vào khung canvas (các panel đã gắn cố định, không còn che canvas) */
+const INSETS = { left: 32, right: 32, top: 32, bottom: 32 };
+
+/** id của khung canvas, để thêm node vào giữa vùng đang nhìn thấy */
+export const CANVAS_ELEMENT_ID = 'editor-canvas';
 
 /** Nửa kích thước thẻ node, để điểm thả rơi vào giữa thẻ */
 const NODE_HALF = { x: 114, y: 48 };
 
-/** Canvas sơ đồ: nền chấm, kéo thả từ thư viện, nối dây, phóng to/thu nhỏ */
+/** Canvas sơ đồ (vùng giữa editor): nền chấm, kéo thả từ thư viện, nối dây, phóng to/thu nhỏ */
 export const EditorCanvas: React.FC = () => {
   const nodes = useDiagramStore((s) => s.nodes);
   const edges = useDiagramStore((s) => s.edges);
@@ -93,7 +96,7 @@ export const EditorCanvas: React.FC = () => {
   const onNodeClick: NodeMouseHandler = useCallback((_event, node) => selectNode(node.id), [selectNode]);
 
   return (
-    <div ref={wrapper} className="absolute inset-0" onDrop={onDrop} onDragOver={onDragOver}>
+    <div ref={wrapper} id={CANVAS_ELEMENT_ID} className="absolute inset-0" onDrop={onDrop} onDragOver={onDragOver}>
       <ReactFlow
         nodes={nodes}
         edges={edges}

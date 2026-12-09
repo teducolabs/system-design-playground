@@ -28,6 +28,10 @@ public sealed class CreateDiagramHandler(IRepository<Diagram> repository)
         if (DiagramContentValidator.Validate(request.JsonData) is { } invalid)
             return Result<DiagramDto>.Failure(invalid);
 
+        // OwnerId là cột NOT NULL và là khoá lọc "diagram của tôi"; endpoint truyền userId từ JWT vào CreatedBy
+        if (string.IsNullOrWhiteSpace(request.CreatedBy))
+            return Result<DiagramDto>.Failure("Thiếu thông tin người tạo diagram");
+
         try
         {
             var diagram = new Diagram
@@ -35,7 +39,8 @@ public sealed class CreateDiagramHandler(IRepository<Diagram> repository)
                 Name = request.Name,
                 Description = request.Description,
                 JsonData = request.JsonData,
-                CreatedBy = request.CreatedBy
+                CreatedBy = request.CreatedBy,
+                OwnerId = request.CreatedBy
             };
 
             var created = await repository.AddAsync(diagram, cancellationToken);

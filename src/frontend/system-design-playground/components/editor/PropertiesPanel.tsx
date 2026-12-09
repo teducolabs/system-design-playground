@@ -6,7 +6,7 @@ import { useDiagramStore } from '../../stores/useDiagramStore';
 import { useLiveSimStore, useNodeFaults } from '../../stores/useLiveSimStore';
 import { ZONES, type ZoneId } from '../../simulation/types';
 import { GROUPS } from '../../catalog';
-import { FloatingPanel, KindIcon, SectionTitle } from './ui';
+import { KindIcon, SectionTitle } from './ui';
 
 const ADDED_LATENCY_MS = 200;
 const INJECTED_FAIL_RATE = 0.1;
@@ -68,7 +68,7 @@ const FaultChip: React.FC<{ active: boolean; danger?: boolean; onClick: () => vo
   </button>
 );
 
-/** Panel thuộc tính nổi bên phải khi chọn một node */
+/** Nội dung inspector bên phải khi chọn một node */
 export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
   const updateNode = useDiagramStore((s) => s.updateNode);
   const removeNode = useDiagramStore((s) => s.removeNode);
@@ -101,7 +101,7 @@ export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
   };
 
   return (
-    <FloatingPanel className="w-[304px] max-h-full flex flex-col overflow-hidden">
+    <div className="h-full flex flex-col overflow-hidden">
       <div className="px-4 pt-4 pb-3 border-b border-border">
         <div className="flex items-start gap-3">
           <KindIcon kind={kind} icon={component.icon} size="lg" />
@@ -206,6 +206,6 @@ export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
           Restore preset values
         </button>
       </div>
-    </FloatingPanel>
+    </div>
   );
 };

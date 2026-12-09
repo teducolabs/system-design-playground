@@ -74,7 +74,7 @@ const SEVERITY_ICON: Record<SimEvent['severity'], React.ReactNode> = {
 };
 
 /** Nhật ký sự kiện của lần chạy: crash, restart, scale, quá tải, zone. Bấm để chọn node liên quan */
-export const EventLog: React.FC = () => {
+export const EventLog: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const events = useLiveSimStore((s) => s.events);
   const markEventsRead = useLiveSimStore((s) => s.markEventsRead);
   const selectNode = useDiagramStore((s) => s.selectNode);
@@ -86,12 +86,12 @@ export const EventLog: React.FC = () => {
   const recent = [...events].reverse();
 
   return (
-    <div className="w-[340px]">
-      <SectionTitle right={<span className="text-[11px] text-muted">{events.length} total</span>}>Events</SectionTitle>
+    <div className={embedded ? 'w-full' : 'w-[340px]'}>
+      {!embedded && <SectionTitle right={<span className="text-[11px] text-muted">{events.length} total</span>}>Events</SectionTitle>}
       {recent.length === 0 ? (
         <p className="text-[12px] text-muted py-6 text-center">No events yet. Crashes, restarts and scaling show up here.</p>
       ) : (
-        <ul className="max-h-80 overflow-y-auto -mx-1.5">
+        <ul className={embedded ? '-mx-1.5' : 'max-h-80 overflow-y-auto -mx-1.5'}>
           {recent.map((event) => (
             <li key={event.id}>
               <button

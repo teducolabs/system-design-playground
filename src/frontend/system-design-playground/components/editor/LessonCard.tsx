@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronDown, ChevronUp, Circle, GraduationCap, X } from '
 import { MAX_SPEED, useLiveSimStore } from '../../stores/useLiveSimStore';
 import { formatSimTime } from '../../simulation/format';
 import { LOAD_PROFILES } from '../../simulation/loadProfiles';
-import { FloatingPanel, SectionTitle } from './ui';
+import { SectionTitle } from './ui';
 
 /** Thẻ bài học của template đang mở: cần quan sát gì, mốc sự cố theo thời gian, gợi ý thử tiếp */
 export const LessonCard: React.FC = () => {
@@ -19,7 +19,7 @@ export const LessonCard: React.FC = () => {
   const progress = time === null ? 0 : Math.min(1, time / template.durationSec);
 
   return (
-    <FloatingPanel className="w-[304px] max-h-full flex flex-col overflow-hidden">
+    <div className="max-h-full flex flex-col overflow-hidden">
       <div className="flex items-center gap-2.5 px-4 py-3">
         <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
           <GraduationCap className="w-4 h-4 text-primary" />
@@ -87,6 +87,6 @@ export const LessonCard: React.FC = () => {
           </section>
         </div>
       )}
-    </FloatingPanel>
+    </div>
   );
 };
