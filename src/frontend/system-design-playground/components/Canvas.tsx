@@ -21,6 +21,9 @@ import { useDiagramStore } from '../stores/useDiagramStore';
 import { NodeCategory } from '../diagram.schema';
 import { LIBRARY_DRAG_MIME, findComponent, getBasicComponent } from '../catalog';
 import { createNodeData } from '../diagram/nodeFactory';
+import { LiveSimulationBar } from './LiveSimulationBar';
+import { useLiveSimStore } from '../stores/useLiveSimStore';
+import { formatRate } from '../simulation/format';
 
 interface CanvasProps {
   onNodeSelect: (nodeId: string | null) => void;
@@ -45,6 +48,27 @@ const CanvasInner: React.FC<CanvasProps> = ({
   const { project } = useReactFlow();
   const addNode = useDiagramStore((state) => state.addNode);
   const nodeTypes = useMemo(() => ({ custom: CustomNode }), []);
+  const liveEdges = useLiveSimStore((state) => state.snapshot?.edges ?? null);
+  const liveActive = useLiveSimStore((state) => state.status !== 'stopped');
+
+  // Khi mô phỏng: ghi lưu lượng lên dây và cho dây có tải chạy hiệu ứng
+  const displayEdges = useMemo(() => {
+    if (!liveEdges) return edges;
+    return edges.map((edge) => {
+      const rps = liveEdges[edge.id]?.rps ?? 0;
+      const flowing = rps >= 0.05;
+      return {
+        ...edge,
+        animated: flowing,
+        label: flowing ? `${formatRate(rps)} req/s` : undefined,
+        labelStyle: { fill: '#e5e7eb', fontSize: 11, fontFamily: 'JetBrains Mono, monospace' },
+        labelBgStyle: { fill: '#111218', fillOpacity: 0.9 },
+        labelBgPadding: [6, 3] as [number, number],
+        labelBgBorderRadius: 4,
+        style: { ...(edge.style ?? {}), stroke: flowing ? '#60a5fa' : '#3b3f54', strokeWidth: 2 },
+      };
+    });
+  }, [edges, liveEdges]);
 
   // Generate unique node ID
   const getNodeId = () => `node_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -171,7 +195,7 @@ const CanvasInner: React.FC<CanvasProps> = ({
       <div ref={reactFlowWrapper} className="h-full w-full" onDrop={onDrop} onDragOver={onDragOver}>
         <ReactFlow
           nodes={nodes}
-          edges={edges}
+          edges={displayEdges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
@@ -206,14 +230,16 @@ const CanvasInner: React.FC<CanvasProps> = ({
             className="!bottom-4 !left-4 !top-auto bg-surface border border-border rounded-lg shadow-lg overflow-hidden"
             showInteractive={false}
           />
-          <MiniMap 
+          {!liveActive && <MiniMap 
             nodeColor="#2b4bee" 
             maskColor="rgba(11, 12, 16, 0.8)"
             className="!bottom-4 !right-4 !top-auto bg-surface border border-border rounded-lg overflow-hidden shadow-lg" 
             style={{ width: 200, height: 150 }}
-          />
+          />}
         </ReactFlow>
       </div>
+
+      <LiveSimulationBar />
     </main>
   );
 };

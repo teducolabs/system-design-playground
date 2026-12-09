@@ -11,6 +11,22 @@
   },
   "nodes": [
     {
+      "id": "node_users",
+      "type": "custom",
+      "position": { "x": 550, "y": -200 },
+      "metadata": {
+        "label": "Users",
+        "category": "Entry Point",
+        "specs": { "latencyBase": 0, "maxThroughput": 100000, "reliability": 1 },
+        "technologies": ["Web browser"],
+        "iconName": "Users",
+        "status": "idle",
+        "kind": "trafficSource",
+        "componentId": "users",
+        "params": { "users": 500, "requestsPerSecond": 200, "timeoutMs": 30000 }
+      }
+    },
+    {
       "id": "node_lb_01",
       "type": "custom",
       "position": { "x": 550, "y": 50 },
@@ -272,6 +288,13 @@
     }
   ],
   "edges": [
+    {
+      "id": "edge_users_to_lb",
+      "source": "node_users",
+      "target": "node_lb_01",
+      "type": "smoothstep",
+      "data": { "protocol": "https", "trafficWeight": 1.0, "networkLatency": 20 }
+    },
     {
       "id": "edge_lb_to_gateway",
       "source": "node_lb_01",

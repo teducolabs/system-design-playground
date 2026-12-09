@@ -2,6 +2,8 @@ import React, { memo } from 'react';
 import { Handle, Position, NodeProps } from 'reactflow';
 import { findComponent, getKind, isComponentKind, type ParamDefinition } from '../catalog';
 import { getIcon } from '../catalog/iconRegistry';
+import { useNodeLiveStats } from '../stores/useLiveSimStore';
+import { LiveStatusDot, NodeLivePanel, liveBorderClass } from './NodeLivePanel';
 
 const MAX_HEADLINE_PARAMS = 3;
 
@@ -13,9 +15,10 @@ function formatParam(definition: ParamDefinition, value: number | undefined): st
   return definition.unit ? `${text} ${definition.unit}` : text;
 }
 
-export const CustomNode = memo(({ data, selected }: NodeProps<any>) => {
+export const CustomNode = memo(({ id, data, selected }: NodeProps<any>) => {
   // Safe access to data
   const safeData = data || {};
+  const live = useNodeLiveStats(id);
   const Icon = getIcon(safeData.iconName);
   const kind = isComponentKind(safeData.kind) ? getKind(safeData.kind) : undefined;
   const component = findComponent(safeData.componentId);
@@ -42,7 +45,9 @@ export const CustomNode = memo(({ data, selected }: NodeProps<any>) => {
       relative min-w-[220px] rounded-xl border-2 bg-slate-900 transition-all duration-300 group
       ${selected 
         ? 'border-primary shadow-[0_0_25px_rgba(43,75,238,0.6)] ring-2 ring-primary/30' 
-        : 'border-slate-700 hover:border-slate-500 hover:shadow-lg'
+        : live
+          ? liveBorderClass(live.status)
+          : 'border-slate-700 hover:border-slate-500 hover:shadow-lg'
       }
     `}>
       {/* Input Handle - Left Side */}
@@ -79,7 +84,10 @@ export const CustomNode = memo(({ data, selected }: NodeProps<any>) => {
           </div>
         </div>
 
-        {/* Quick Stats */}
+        {/* Live stats khi đang mô phỏng, ngược lại hiện tham số chính */}
+        {live ? (
+          <NodeLivePanel stats={live} />
+        ) : (
         <div className="space-y-1.5 pt-3 border-t border-slate-800">
           {headlineParams.length > 0 ? (
             headlineParams.map((definition) => (
@@ -110,8 +118,10 @@ export const CustomNode = memo(({ data, selected }: NodeProps<any>) => {
           )}
         </div>
 
+        )}
+
         {/* Current Load Bar - Only show during simulation */}
-        {simulation.currentLoad !== undefined && simulation.currentLoad > 0 && (
+        {!live && simulation.currentLoad !== undefined && simulation.currentLoad > 0 && (
           <div className="mt-3 pt-3 border-t border-slate-800">
             <div className="flex justify-between items-center text-[10px] mb-1.5">
               <span className="text-slate-500 uppercase tracking-wide font-medium">Load</span>
@@ -137,7 +147,12 @@ export const CustomNode = memo(({ data, selected }: NodeProps<any>) => {
       </div>
 
       {/* Status Indicator - Top Right */}
-      {data.status && (
+      {live && (
+        <div className="absolute -top-1.5 -right-1.5 z-10">
+          <LiveStatusDot status={live.status} />
+        </div>
+      )}
+      {!live && data.status && (
         <div className="absolute -top-1.5 -right-1.5 z-10">
           <span className="relative flex h-4 w-4">
             {data.status === 'healthy' && isSimulating && (

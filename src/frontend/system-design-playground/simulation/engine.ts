@@ -1,0 +1,1041 @@
+// ============================================
+// Engine mô phỏng theo bước thời gian.
+//
+// Mô hình dạng "dòng chảy": mỗi tick (100 ms mô phỏng) engine
+//   1. tính khả năng xử lý của từng node từ params (models.ts),
+//   2. đẩy lưu lượng (req/s) đi theo thứ tự topo, áp hàng đợi / giới hạn / định tuyến,
+//   3. cộng dồn độ trễ và tỉ lệ lỗi đầu-cuối theo thứ tự ngược,
+//   4. lấy mẫu một số request đi qua đồ thị để ước lượng p50/p95/p99.
+// Cạnh tạo vòng lặp dùng giá trị của tick trước nên engine không bao giờ treo vì chu trình.
+// ============================================
+
+import { MEMORY_KINDS, MESSAGING_KINDS, DATA_KINDS, queueWaitMs, specFor, type NodeSpec } from './models';
+import { createRng, exponential, normal, type Rng } from './random';
+import type {
+  EdgeLiveStats,
+  GlobalLiveStats,
+  NodeLiveStats,
+  NodeLiveStatus,
+  SeriesPoint,
+  SimEdgeInput,
+  SimGraph,
+  SimNodeInput,
+  SimOptions,
+  SimSnapshot,
+} from './types';
+
+/** Độ dài một tick mô phỏng (giây) */
+export const TICK_SECONDS = 0.1;
+
+const SAMPLES_PER_TICK = 40;
+const SAMPLE_WINDOW_SECONDS = 5;
+const SMOOTHING_SECONDS = 1;
+const MAX_LATENCY_MS = 120_000;
+const MAX_SAMPLE_DEPTH = 48;
+const SCALE_OUT_COOLDOWN_SECONDS = 10;
+const SCALE_IN_DELAY_SECONDS = 60;
+const DEFAULT_RESTART_SECONDS = 30;
+/** Request còn nằm trong hàng đợi chỉ giữ bộ đệm, tốn ít bộ nhớ hơn request đang xử lý */
+const QUEUED_REQUEST_MEMORY_SHARE = 0.25;
+const MAX_SERIES_POINTS = 3600;
+const FAIL = -1;
+
+const SMOOTH_ALPHA = 1 - Math.exp(-TICK_SECONDS / SMOOTHING_SECONDS);
+
+const clamp01 = (value: number) => (value < 0 ? 0 : value > 1 ? 1 : value);
+
+interface Smoothed {
+  inRps: number;
+  okRps: number;
+  errRps: number;
+  rejectRps: number;
+  util: number;
+  /** Message vào/ra mỗi giây (queue, stream) */
+  inflowRps: number;
+  drainRps: number;
+}
+
+interface RuntimeEdge {
+  input: SimEdgeInput;
+  from: RuntimeNode;
+  to: RuntimeNode;
+  /** Đích nằm trước nguồn trong thứ tự topo (vòng lặp) => dùng lưu lượng tick trước */
+  lagged: boolean;
+  flow: number;
+  prevFlow: number;
+  /** Xác suất một request đi qua node nguồn sẽ đi qua cạnh này */
+  callProb: number;
+  /** Lỗi ở node đích làm hỏng cả request (false với cache trong mẫu cache-aside) */
+  hard: boolean;
+  /** Message tồn đọng của consumer này (event stream) */
+  lag: number;
+  smoothRps: number;
+}
+
+interface RuntimeNode {
+  input: SimNodeInput;
+  isSource: boolean;
+  isMessaging: boolean;
+  order: number;
+  out: RuntimeEdge[];
+  in: RuntimeEdge[];
+  spec: NodeSpec;
+  // Trạng thái giữ qua các tick
+  queue: number;
+  down: boolean;
+  downUntil: number;
+  downReason: string | null;
+  killed: boolean;
+  instances: number;
+  pending: Array<{ readyAt: number; count: number }>;
+  lastScaleAt: number;
+  lowSince: number | null;
+  crashAlertUntil: number;
+  warm: number;
+  idleSince: number | null;
+  // Giá trị tính trong tick
+  lambda: number;
+  okRate: number;
+  errRate: number;
+  rejectRate: number;
+  errorFraction: number;
+  utilization: number;
+  waitMs: number;
+  /** Tỉ lệ tải / khả năng đã làm mượt - dùng cho công thức thời gian chờ để không giật theo nhiễu từng tick */
+  loadRatio: number;
+  /** Độ trễ đầu-cuối đã làm mượt - traffic source dùng cho vòng kín */
+  latencyEstimateMs: number;
+  ownMs: number;
+  totalMs: number;
+  totalErr: number;
+  /**
+   * Phần request vào node hoàn tất thành công trong tick này (tính cả node phía sau).
+   * Khác 1 - totalErr: request còn nằm trong hàng đợi chưa lỗi nhưng cũng chưa xong.
+   */
+  totalDone: number;
+  downstreamMs: number;
+  coldFraction: number;
+  memoryMb: number;
+  memoryLimitMb: number;
+  inflowRate: number;
+  drainRate: number;
+  smooth: Smoothed;
+}
+
+interface Sample {
+  t: number;
+  latencyMs: number;
+  /** 0 = thành công, 1 = timeout phía client, 2 = lỗi */
+  outcome: 0 | 1 | 2;
+}
+
+function emptySmooth(): Smoothed {
+  return { inRps: 0, okRps: 0, errRps: 0, rejectRps: 0, util: 0, inflowRps: 0, drainRps: 0 };
+}
+
+function percentile(sorted: number[], q: number): number | null {
+  if (sorted.length === 0) return null;
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1));
+  return sorted[index];
+}
+
+export class SimulationEngine {
+  private readonly rng: Rng;
+  private nodes = new Map<string, RuntimeNode>();
+  private order: RuntimeNode[] = [];
+  private edges: RuntimeEdge[] = [];
+  private sources: RuntimeNode[] = [];
+  private tick = 0;
+  private samples: Sample[] = [];
+  private sampleHead = 0;
+  private globalSmooth = { offered: 0, failed: 0, completed: 0, inFlight: 0 };
+  private series: SeriesPoint[] = [];
+  private seriesCursor = 0;
+
+  constructor(graph: SimGraph, options: SimOptions) {
+    this.rng = createRng(options.seed);
+    this.updateGraph(graph);
+  }
+
+  /** Thời gian mô phỏng đã trôi (giây) */
+  get time(): number {
+    return this.tick * TICK_SECONDS;
+  }
+
+  /**
+   * Cập nhật sơ đồ khi đang chạy. Node giữ nguyên id và kind thì giữ trạng thái
+   * (hàng đợi, instance, crash...), node mới bắt đầu từ trạng thái rỗng.
+   */
+  updateGraph(graph: SimGraph): void {
+    const previous = this.nodes;
+    const next = new Map<string, RuntimeNode>();
+
+    for (const input of graph.nodes) {
+      const existing = previous.get(input.id);
+      if (existing && existing.input.kind === input.kind) {
+        const previousInstances = existing.input.params.instances;
+        existing.input = input;
+        existing.out = [];
+        existing.in = [];
+        if (input.kind === 'serverGroup' && input.params.instances !== previousInstances) {
+          existing.instances = this.initialInstances(input);
+          existing.pending = [];
+        }
+        next.set(input.id, existing);
+      } else {
+        next.set(input.id, this.createNode(input));
+      }
+    }
+
+    const previousEdges = new Map(this.edges.map((edge) => [edge.input.id, edge]));
+    const edges: RuntimeEdge[] = [];
+    for (const input of graph.edges) {
+      const from = next.get(input.source);
+      const to = next.get(input.target);
+      if (!from || !to || from === to) continue;
+      const old = previousEdges.get(input.id);
+      const keepState = old && old.input.source === input.source && old.input.target === input.target;
+      const edge: RuntimeEdge = {
+        input,
+        from,
+        to,
+        lagged: false,
+        flow: keepState ? old.flow : 0,
+        prevFlow: keepState ? old.prevFlow : 0,
+        callProb: 0,
+        hard: true,
+        lag: keepState ? old.lag : 0,
+        smoothRps: keepState ? old.smoothRps : 0,
+      };
+      from.out.push(edge);
+      to.in.push(edge);
+      edges.push(edge);
+    }
+
+    this.nodes = next;
+    this.edges = edges;
+    this.sources = [...next.values()].filter((node) => node.isSource);
+    this.buildOrder();
+  }
+
+  /** Chạy một tick mô phỏng */
+  step(): void {
+    const t = this.time;
+    this.lifecycle(t);
+
+    for (const edge of this.edges) {
+      edge.prevFlow = edge.flow;
+      edge.flow = 0;
+    }
+
+    const totalUsers = this.sources.reduce((sum, node) => sum + node.input.params.users, 0);
+    for (const node of this.order) {
+      node.spec = specFor(node.input.kind, node.input.params, {
+        downstreamMs: node.downstreamMs,
+        instances: node.instances,
+        totalUsers,
+        lastLambda: node.lambda,
+        coldFraction: node.coldFraction,
+      });
+    }
+
+    for (const node of this.order) {
+      const lambda = node.isSource ? this.sourceRate(node) : this.incomingRate(node);
+      this.process(node, lambda, t);
+    }
+
+    for (let i = this.order.length - 1; i >= 0; i--) {
+      this.computeTotals(this.order[i]);
+    }
+
+    this.collectSamples(t);
+    this.smoothAll();
+
+    this.tick += 1;
+    if (Math.floor(this.time + 1e-9) > Math.floor(t + 1e-9)) {
+      this.pushSeriesPoint();
+    }
+  }
+
+  snapshot(): SimSnapshot {
+    const nodes: Record<string, NodeLiveStats> = {};
+    for (const node of this.order) {
+      nodes[node.input.id] = this.nodeStats(node);
+    }
+    const edges: Record<string, EdgeLiveStats> = {};
+    for (const edge of this.edges) {
+      edges[edge.input.id] = { rps: edge.smoothRps };
+    }
+    return { time: this.time, global: this.globalStats(), nodes, edges, sourceCount: this.sources.length };
+  }
+
+  /** Các điểm chuỗi thời gian (mỗi giây mô phỏng một điểm) chưa được lấy ra */
+  drainSeries(): SeriesPoint[] {
+    const points = this.series.slice(this.seriesCursor);
+    this.seriesCursor = this.series.length;
+    return points;
+  }
+
+  // ---------- Dựng đồ thị ----------
+
+  private initialInstances(input: SimNodeInput): number {
+    const p = input.params;
+    return Math.min(p.maxInstances, Math.max(p.minInstances, p.instances));
+  }
+
+  private createNode(input: SimNodeInput): RuntimeNode {
+    return {
+      input,
+      isSource: input.kind === 'trafficSource',
+      isMessaging: MESSAGING_KINDS.has(input.kind),
+      order: 0,
+      out: [],
+      in: [],
+      spec: specFor(input.kind, input.params, {
+        downstreamMs: 0,
+        instances: input.kind === 'serverGroup' ? this.initialInstances(input) : 1,
+        totalUsers: 0,
+        lastLambda: 0,
+        coldFraction: 0,
+      }),
+      queue: 0,
+      down: false,
+      downUntil: 0,
+      downReason: null,
+      killed: false,
+      instances: input.kind === 'serverGroup' ? this.initialInstances(input) : 1,
+      pending: [],
+      lastScaleAt: -Infinity,
+      lowSince: null,
+      crashAlertUntil: -Infinity,
+      warm: 0,
+      idleSince: null,
+      lambda: 0,
+      okRate: 0,
+      errRate: 0,
+      rejectRate: 0,
+      errorFraction: 0,
+      utilization: 0,
+      waitMs: 0,
+      loadRatio: 0,
+      latencyEstimateMs: 0,
+      ownMs: 0,
+      totalMs: 0,
+      totalErr: 0,
+      totalDone: 0,
+      downstreamMs: 0,
+      coldFraction: 0,
+      memoryMb: 0,
+      memoryLimitMb: 0,
+      inflowRate: 0,
+      drainRate: 0,
+      smooth: emptySmooth(),
+    };
+  }
+
+  /** Thứ tự topo bằng DFS (bắt đầu từ traffic source); cạnh ngược chiều bị đánh dấu lagged */
+  private buildOrder(): void {
+    const visited = new Set<RuntimeNode>();
+    const postOrder: RuntimeNode[] = [];
+    const visit = (root: RuntimeNode) => {
+      // DFS không đệ quy để sơ đồ dài không làm tràn stack
+      const stack: Array<{ node: RuntimeNode; next: number }> = [{ node: root, next: 0 }];
+      visited.add(root);
+      while (stack.length > 0) {
+        const frame = stack[stack.length - 1];
+        if (frame.next < frame.node.out.length) {
+          const child = frame.node.out[frame.next++].to;
+          if (!visited.has(child)) {
+            visited.add(child);
+            stack.push({ node: child, next: 0 });
+          }
+        } else {
+          postOrder.push(frame.node);
+          stack.pop();
+        }
+      }
+    };
+
+    const all = [...this.nodes.values()];
+    for (const node of all) if (node.isSource && !visited.has(node)) visit(node);
+    for (const node of all) if (!visited.has(node)) visit(node);
+
+    this.order = postOrder.reverse();
+    this.order.forEach((node, index) => {
+      node.order = index;
+    });
+    for (const edge of this.edges) {
+      edge.lagged = edge.to.order <= edge.from.order;
+    }
+  }
+
+  // ---------- Vòng đời: khởi động lại, autoscale ----------
+
+  private lifecycle(t: number): void {
+    for (const node of this.order) {
+      if (node.down && !node.killed && t >= node.downUntil) {
+        node.down = false;
+        node.downReason = null;
+        node.queue = 0;
+      }
+      if (node.input.kind === 'serverGroup') {
+        this.autoscale(node, t);
+      }
+    }
+  }
+
+  private autoscale(node: RuntimeNode, t: number): void {
+    const p = node.input.params;
+    const ready = node.pending.filter((batch) => batch.readyAt <= t);
+    if (ready.length > 0) {
+      node.instances += ready.reduce((sum, batch) => sum + batch.count, 0);
+      node.pending = node.pending.filter((batch) => batch.readyAt > t);
+    }
+    if (node.down) return;
+
+    const target = p.scaleOutCpuPct / 100;
+    const pendingCount = node.pending.reduce((sum, batch) => sum + batch.count, 0);
+    const util = node.smooth.util;
+    const starved = node.instances === 0 && node.lambda > 0;
+
+    if ((util > target || starved) && node.instances + pendingCount < p.maxInstances && t - node.lastScaleAt >= SCALE_OUT_COOLDOWN_SECONDS) {
+      // Instance đang khởi động được tính vào sức chứa để không scale thừa trong lúc chờ
+      const desired = Math.max(Math.ceil((Math.max(node.instances, 1) * Math.max(util, target)) / target), node.instances + 1);
+      const add = Math.min(p.maxInstances - node.instances - pendingCount, desired - node.instances - pendingCount);
+      if (add > 0) {
+        node.pending.push({ readyAt: t + p.instanceStartSec, count: add });
+        node.lastScaleAt = t;
+      }
+      node.lowSince = null;
+      return;
+    }
+
+    const floor = node.lambda > 0 ? Math.max(1, p.minInstances) : p.minInstances;
+    if (util < target / 2 && pendingCount === 0 && node.instances > floor) {
+      if (node.lowSince === null) node.lowSince = t;
+      if (t - node.lowSince >= SCALE_IN_DELAY_SECONDS) {
+        node.instances -= 1;
+        node.lowSince = t;
+      }
+    } else {
+      node.lowSince = null;
+    }
+  }
+
+  private setDown(node: RuntimeNode, reason: string, until: number): void {
+    node.down = true;
+    node.downReason = reason;
+    node.downUntil = until;
+    node.queue = 0;
+  }
+
+  // ---------- Lưu lượng ----------
+
+  private incomingRate(node: RuntimeNode): number {
+    let rate = 0;
+    for (const edge of node.in) rate += edge.lagged ? edge.prevFlow : edge.flow;
+    return rate;
+  }
+
+  /** Traffic source vòng kín: mỗi user chỉ có một request đang chờ */
+  private sourceRate(node: RuntimeNode): number {
+    const p = node.input.params;
+    const latencyMs = Math.min(Math.max(node.latencyEstimateMs, 1), p.timeoutMs);
+    const closedLoopLimit = p.users / (latencyMs / 1000);
+    const rate = Math.min(p.requestsPerSecond, closedLoopLimit);
+    // Dao động kiểu Poisson: số request mỗi tick lệch quanh kỳ vọng
+    const expected = rate * TICK_SECONDS;
+    const sd = Math.min(0.5, 1 / Math.sqrt(Math.max(expected, 1)));
+    return Math.max(0, rate * (1 + sd * normal(this.rng)));
+  }
+
+  private process(node: RuntimeNode, lambda: number, t: number): void {
+    node.lambda = lambda;
+    const faults = node.input.faults;
+
+    if (faults?.killed) {
+      if (!node.killed) {
+        node.killed = true;
+        this.setDown(node, 'Killed (fault injection)', Infinity);
+      }
+    } else if (node.killed) {
+      node.killed = false;
+      node.down = false;
+      node.downReason = null;
+    }
+
+    if (node.down) {
+      node.okRate = 0;
+      node.errRate = lambda;
+      node.rejectRate = lambda;
+      node.errorFraction = 1;
+      node.utilization = 0;
+      node.waitMs = 0;
+      node.ownMs = 0;
+      node.memoryMb = 0;
+      return;
+    }
+
+    if (node.isSource) {
+      node.okRate = lambda;
+      node.errRate = 0;
+      node.rejectRate = 0;
+      node.errorFraction = 0;
+      node.waitMs = 0;
+      node.ownMs = 0;
+      const p = node.input.params;
+      node.utilization = clamp01((lambda * Math.min(node.totalMs, p.timeoutMs)) / 1000 / Math.max(p.users, 1));
+      this.route(node, lambda);
+      return;
+    }
+
+    if (node.isMessaging) {
+      this.processMessaging(node, lambda);
+      return;
+    }
+
+    const spec = node.spec;
+    const arrivals = lambda * TICK_SECONDS;
+    let accepted = arrivals;
+    let rejected = 0;
+    let connectionUtil = 0;
+
+    if (Number.isFinite(spec.connectionLimit)) {
+      const concurrency = (lambda * (spec.serviceMs + node.downstreamMs)) / 1000;
+      connectionUtil = concurrency / spec.connectionLimit;
+      if (concurrency > spec.connectionLimit) {
+        accepted = arrivals * (spec.connectionLimit / concurrency);
+        rejected += arrivals - accepted;
+      }
+    }
+
+    if (node.input.kind === 'serverlessFunction') {
+      this.updateWarmPool(node, lambda, arrivals, t);
+      spec.extraProb = node.coldFraction;
+    }
+
+    let served: number;
+    if (spec.mode === 'infinite') {
+      served = accepted;
+    } else if (spec.mode === 'throttle') {
+      served = Math.min(accepted, spec.mu * TICK_SECONDS);
+      rejected += accepted - served;
+    } else {
+      const total = node.queue + accepted;
+      served = Math.min(total, spec.mu * TICK_SECONDS);
+      let waiting = total - served;
+      if (waiting > spec.queueCap) {
+        rejected += waiting - spec.queueCap;
+        waiting = spec.queueCap;
+      }
+      node.queue = waiting;
+    }
+
+    const failRate = clamp01(spec.failRate + (faults?.failRate ?? 0));
+    let failed = served * failRate;
+    let ok = served - failed;
+
+    let util: number;
+    if (spec.mode === 'infinite') {
+      util = 0;
+    } else if (!(spec.mu > 0)) {
+      util = arrivals > 0 || node.queue > 0 ? 1 : 0;
+    } else if (spec.mode === 'queue' && node.queue > 0.5) {
+      util = 1;
+    } else {
+      util = served / (spec.mu * TICK_SECONDS);
+    }
+    node.utilization = clamp01(Math.max(util, connectionUtil));
+
+    const unroutable = this.route(node, ok / TICK_SECONDS) * TICK_SECONDS;
+    ok -= unroutable;
+    failed += unroutable;
+
+    const instantLoad = spec.mu > 0 ? clamp01(served / (spec.mu * TICK_SECONDS)) : 1;
+    node.loadRatio += SMOOTH_ALPHA * (instantLoad - node.loadRatio);
+    const queueDelayMs = spec.mode === 'queue' ? (node.queue / Math.max(spec.mu, 1e-9)) * 1000 : 0;
+    const contentionMs = spec.mode === 'infinite' ? 0 : queueWaitMs(node.loadRatio, spec.servers, spec.serviceMs);
+    node.waitMs = Math.min(MAX_LATENCY_MS, contentionMs + queueDelayMs);
+    node.ownMs = node.waitMs + spec.serviceMs + spec.extraProb * spec.extraMs + (faults?.addedLatencyMs ?? 0);
+
+    let lost = 0;
+    if (MEMORY_KINDS.has(node.input.kind)) {
+      lost = this.updateMemory(node, ok / TICK_SECONDS, t);
+      if (lost > 0) {
+        // Crash: mọi request đang nằm trong node bị mất, không có gì đi tiếp xuống dưới
+        this.clearOutflows(node);
+        ok = 0;
+      }
+    }
+
+    node.okRate = ok / TICK_SECONDS;
+    node.rejectRate = rejected / TICK_SECONDS;
+    node.errRate = (rejected + failed + lost) / TICK_SECONDS;
+    node.errorFraction = arrivals > 0 ? clamp01((rejected + failed + lost) / arrivals) : failRate;
+    if (lost > 0) node.errorFraction = 1;
+  }
+
+  /** Serverless: instance mới phải khởi động lạnh; instance rảnh quá lâu bị thu hồi */
+  private updateWarmPool(node: RuntimeNode, lambda: number, arrivals: number, t: number): void {
+    const p = node.input.params;
+    const needed = Math.min(p.maxConcurrency, (lambda * (p.durationMs + node.downstreamMs)) / 1000);
+    if (needed > node.warm) {
+      const newInstances = needed - node.warm;
+      node.coldFraction = arrivals > 0 ? clamp01(newInstances / arrivals) : 0;
+      node.warm = needed;
+      node.idleSince = null;
+      return;
+    }
+    node.coldFraction = 0;
+    if (needed < node.warm) {
+      if (node.idleSince === null) node.idleSince = t;
+      if (t - node.idleSince >= p.idleTimeoutSec) {
+        node.warm = needed;
+        node.idleSince = null;
+      }
+    } else {
+      node.idleSince = null;
+    }
+  }
+
+  /** Bộ nhớ = base + memory/request × số request đang nằm trong node. Vượt RAM thì crash. Trả về số request mất do crash. */
+  private updateMemory(node: RuntimeNode, okRate: number, t: number): number {
+    const p = node.input.params;
+    const active = (okRate * (node.spec.serviceMs + node.downstreamMs)) / 1000;
+    const inFlight = node.queue + active;
+    const instances = node.input.kind === 'serverGroup' ? Math.max(1, node.instances) : 1;
+    const weighted = active + node.queue * QUEUED_REQUEST_MEMORY_SHARE;
+    node.memoryMb = p.baseMemoryMb + (p.memoryMbPerRequest * weighted) / instances;
+    node.memoryLimitMb = p.ramGb * 1024;
+    if (node.memoryMb <= node.memoryLimitMb) return 0;
+
+    const lost = inFlight;
+    if (node.input.kind === 'serverGroup') {
+      if (node.instances > 0) node.pending.push({ readyAt: t + p.instanceStartSec, count: node.instances });
+      node.instances = 0;
+      node.queue = 0;
+      node.crashAlertUntil = t + Math.max(p.instanceStartSec, 5);
+    } else {
+      const restart = node.input.kind === 'server' ? p.autoRestartSec : DEFAULT_RESTART_SECONDS;
+      this.setDown(node, 'Out of memory — crashed', restart > 0 ? t + restart : Infinity);
+    }
+    node.memoryMb = node.memoryLimitMb;
+    return Math.max(lost, 1e-9);
+  }
+
+  private clearOutflows(node: RuntimeNode): void {
+    for (const edge of node.out) edge.flow = 0;
+  }
+
+  /**
+   * Chia lưu lượng thành công của node xuống các cạnh ra.
+   * Trả về phần lưu lượng không có đích nhận (req/s) - phần này tính là lỗi.
+   */
+  private route(node: RuntimeNode, okRate: number): number {
+    const spec = node.spec;
+    switch (spec.routing) {
+      case 'split':
+      case 'cdn': {
+        const share = spec.routing === 'cdn' ? 1 - spec.hitRatio : 1;
+        // Router bỏ qua đích đang chết (health check); client thì không biết đích nào chết
+        const targets = node.out.filter((edge) => node.isSource || !edge.to.down);
+        const totalWeight = targets.reduce((sum, edge) => sum + Math.max(edge.input.weight, 0), 0);
+        for (const edge of node.out) edge.callProb = 0;
+        if (targets.length === 0 || totalWeight <= 0) {
+          if (node.isSource || spec.routing === 'cdn') return 0;
+          return node.out.length > 0 || okRate > 0 ? okRate : 0;
+        }
+        for (const edge of targets) {
+          edge.callProb = Math.max(edge.input.weight, 0) / totalWeight;
+          edge.flow += okRate * share * edge.callProb;
+        }
+        return 0;
+      }
+      case 'callAll':
+      case 'cache': {
+        this.assignCallProbabilities(node);
+        for (const edge of node.out) edge.flow += okRate * edge.callProb;
+        return 0;
+      }
+      default:
+        return 0;
+    }
+  }
+
+  /**
+   * callAll: gọi mọi node con. Nếu node vừa nối cache vừa nối database thì đó là cache-aside:
+   * database chỉ nhận phần trượt cache, cache lỗi thì rơi về database thay vì làm hỏng request.
+   */
+  private assignCallProbabilities(node: RuntimeNode): void {
+    if (node.spec.routing === 'cache') {
+      for (const edge of node.out) {
+        edge.callProb = 1 - node.spec.hitRatio;
+        edge.hard = true;
+      }
+      return;
+    }
+    const caches = node.out.filter((edge) => edge.to.input.kind === 'cache');
+    const hasData = node.out.some((edge) => DATA_KINDS.has(edge.to.input.kind));
+    const cacheAside = caches.length > 0 && hasData;
+    const effectiveHit = cacheAside
+      ? Math.max(...caches.map((edge) => (edge.to.down ? 0 : edge.to.spec.hitRatio * (1 - edge.to.errorFraction))))
+      : 0;
+    for (const edge of node.out) {
+      const kind = edge.to.input.kind;
+      if (cacheAside && kind === 'cache') {
+        edge.callProb = 1;
+        edge.hard = false;
+      } else if (cacheAside && DATA_KINDS.has(kind)) {
+        edge.callProb = 1 - effectiveHit;
+        edge.hard = true;
+      } else {
+        edge.callProb = 1;
+        edge.hard = true;
+      }
+    }
+  }
+
+  /** Queue, pub/sub, event stream: producer chỉ chờ tới lúc publish xong; consumer kéo message theo sức của mình */
+  private processMessaging(node: RuntimeNode, lambda: number): void {
+    const spec = node.spec;
+    const p = node.input.params;
+    const faults = node.input.faults;
+    const arrivals = lambda * TICK_SECONDS;
+    let accepted: number;
+    let util: number;
+    const consumers = node.out.filter((edge) => !edge.to.down);
+    const consumerCapacity = (edge: RuntimeEdge) => {
+      const mu = edge.to.spec.mu;
+      return Number.isFinite(mu) ? Math.max(mu, 0) : 1e9;
+    };
+
+    for (const edge of node.out) edge.callProb = 0;
+
+    if (spec.routing === 'queue') {
+      const free = Math.max(0, p.maxDepth - node.queue);
+      accepted = Math.min(arrivals, free);
+      node.queue += accepted;
+      const capacity = consumers.reduce((sum, edge) => sum + consumerCapacity(edge), 0);
+      const drainRate = Math.min(node.queue / TICK_SECONDS, capacity, p.maxReceivesPerSecond);
+      node.queue -= drainRate * TICK_SECONDS;
+      if (node.queue < 1e-9) node.queue = 0;
+      for (const edge of consumers) {
+        edge.callProb = capacity > 0 ? consumerCapacity(edge) / capacity : 0;
+        edge.flow += drainRate * edge.callProb;
+      }
+      node.drainRate = drainRate;
+      util = node.queue / p.maxDepth;
+    } else {
+      accepted = Math.min(arrivals, spec.mu * TICK_SECONDS);
+      util = spec.mu > 0 ? accepted / (spec.mu * TICK_SECONDS) : 1;
+      let drained = 0;
+      let maxLag = 0;
+      for (const edge of node.out) {
+        if (spec.routing === 'fanout') {
+          if (!edge.to.down) {
+            edge.flow += accepted / TICK_SECONDS;
+            edge.callProb = 1;
+          }
+          continue;
+        }
+        // Mỗi consumer của event stream đọc toàn bộ luồng theo tốc độ riêng
+        edge.lag += accepted;
+        const rate = edge.to.down ? 0 : Math.min(edge.lag / TICK_SECONDS, consumerCapacity(edge));
+        edge.lag -= rate * TICK_SECONDS;
+        if (edge.lag < 1e-9) edge.lag = 0;
+        edge.flow += rate;
+        edge.callProb = 1;
+        drained += rate;
+        maxLag = Math.max(maxLag, edge.lag);
+      }
+      if (spec.routing === 'stream') {
+        node.queue = maxLag;
+        node.drainRate = node.out.length > 0 ? drained / node.out.length : 0;
+      } else {
+        node.queue = 0;
+        node.drainRate = accepted / TICK_SECONDS;
+      }
+    }
+
+    const rejected = arrivals - accepted;
+    const failRate = clamp01(faults?.failRate ?? 0);
+    const failed = accepted * failRate;
+    node.inflowRate = accepted / TICK_SECONDS;
+    node.okRate = (accepted - failed) / TICK_SECONDS;
+    node.rejectRate = rejected / TICK_SECONDS;
+    node.errRate = (rejected + failed) / TICK_SECONDS;
+    node.errorFraction = arrivals > 0 ? clamp01((rejected + failed) / arrivals) : failRate;
+    node.utilization = clamp01(util);
+    node.waitMs = 0;
+    node.ownMs = spec.serviceMs + (faults?.addedLatencyMs ?? 0);
+  }
+
+  // ---------- Độ trễ và lỗi đầu-cuối ----------
+
+  private computeTotals(node: RuntimeNode): void {
+    if (node.down) {
+      node.totalMs = 0;
+      node.totalErr = 1;
+      node.totalDone = 0;
+      return;
+    }
+    const own = node.ownMs;
+    const e = node.errorFraction;
+    const routing = node.spec.routing;
+    // Tỉ lệ ra/vào của riêng node; < 1 khi hàng đợi đang dài ra, > 1 khi đang xả tồn đọng
+    const ownDone = node.lambda > 1e-9 ? Math.min(5, node.okRate / node.lambda) : 1 - e;
+    let latency = own;
+    let error = e;
+    let done = ownDone;
+
+    if (routing === 'split' || routing === 'cdn') {
+      const share = routing === 'cdn' ? 1 - node.spec.hitRatio : 1;
+      let childLatency = 0;
+      let childError = 0;
+      for (const edge of node.out) {
+        if (edge.callProb <= 0) continue;
+        childLatency += edge.callProb * (edge.input.latencyMs + edge.to.totalMs);
+        childError += edge.callProb * edge.to.totalErr;
+      }
+      let childDone = 0;
+      for (const edge of node.out) if (edge.callProb > 0) childDone += edge.callProb * edge.to.totalDone;
+      latency = own + share * childLatency;
+      error = 1 - (1 - e) * (1 - share * childError);
+      const targets = node.out.some((edge) => edge.callProb > 0);
+      done = targets ? ownDone * (1 - share + share * childDone) : ownDone;
+    } else if (routing === 'callAll' || routing === 'cache') {
+      let okProbability = 1;
+      for (const edge of node.out) {
+        if (edge.callProb <= 0) continue;
+        latency += edge.callProb * (edge.input.latencyMs + edge.to.totalMs);
+        if (edge.hard) {
+          okProbability *= 1 - edge.callProb * edge.to.totalErr;
+          done *= 1 - edge.callProb * (1 - edge.to.totalDone);
+        }
+      }
+      error = 1 - (1 - e) * okProbability;
+    }
+
+    node.totalMs = Math.min(latency, MAX_LATENCY_MS);
+    node.totalErr = clamp01(error);
+    node.totalDone = Math.max(0, done);
+    node.downstreamMs = Math.max(0, node.totalMs - own);
+  }
+
+  // ---------- Lấy mẫu để tính percentile ----------
+
+  private collectSamples(t: number): void {
+    let totalRate = 0;
+    for (const source of this.sources) totalRate += source.lambda;
+    if (totalRate > 0) {
+      for (let i = 0; i < SAMPLES_PER_TICK; i++) {
+        let pick = this.rng() * totalRate;
+        let source = this.sources[0];
+        for (const candidate of this.sources) {
+          pick -= candidate.lambda;
+          if (pick <= 0) {
+            source = candidate;
+            break;
+          }
+        }
+        const latency = this.sampleNode(source, 0);
+        if (latency === FAIL) {
+          this.samples.push({ t, latencyMs: 0, outcome: 2 });
+        } else {
+          const timedOut = latency > source.input.params.timeoutMs;
+          this.samples.push({ t, latencyMs: latency, outcome: timedOut ? 1 : 0 });
+        }
+      }
+    }
+
+    const cutoff = t - SAMPLE_WINDOW_SECONDS;
+    while (this.sampleHead < this.samples.length && this.samples[this.sampleHead].t < cutoff) {
+      this.sampleHead++;
+    }
+    if (this.sampleHead > 4096) {
+      this.samples = this.samples.slice(this.sampleHead);
+      this.sampleHead = 0;
+    }
+  }
+
+  private sampleService(serviceMs: number): number {
+    // Trung bình đúng bằng serviceMs, có đuôi dài như thực tế
+    return serviceMs > 0 ? serviceMs * (0.5 + exponential(this.rng, 0.5)) : 0;
+  }
+
+  private sampleNode(node: RuntimeNode, depth: number): number {
+    if (depth > MAX_SAMPLE_DEPTH) return 0;
+    if (node.down) return FAIL;
+    if (this.rng() < node.errorFraction) return FAIL;
+
+    const spec = node.spec;
+    let latency = exponential(this.rng, node.waitMs) + this.sampleService(spec.serviceMs);
+    if (spec.extraProb > 0 && this.rng() < spec.extraProb) latency += spec.extraMs;
+    latency += node.input.faults?.addedLatencyMs ?? 0;
+
+    switch (spec.routing) {
+      case 'split':
+      case 'cdn': {
+        if (spec.routing === 'cdn' && this.rng() < spec.hitRatio) break;
+        let pick = this.rng();
+        for (const edge of node.out) {
+          if (edge.callProb <= 0) continue;
+          pick -= edge.callProb;
+          if (pick <= 0) {
+            const child = this.sampleNode(edge.to, depth + 1);
+            if (child === FAIL) return FAIL;
+            latency += child + edge.input.latencyMs;
+            break;
+          }
+        }
+        break;
+      }
+      case 'callAll':
+      case 'cache': {
+        for (const edge of node.out) {
+          if (edge.callProb <= 0 || this.rng() >= edge.callProb) continue;
+          const child = this.sampleNode(edge.to, depth + 1);
+          if (child === FAIL) {
+            if (edge.hard) return FAIL;
+            continue;
+          }
+          latency += child + edge.input.latencyMs;
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    return latency;
+  }
+
+  // ---------- Làm mượt và thống kê ----------
+
+  private smoothAll(): void {
+    const a = SMOOTH_ALPHA;
+    for (const node of this.order) {
+      const s = node.smooth;
+      s.inRps += a * (node.lambda - s.inRps);
+      s.okRps += a * (node.okRate - s.okRps);
+      s.errRps += a * (node.errRate - s.errRps);
+      s.rejectRps += a * (node.rejectRate - s.rejectRps);
+      s.util += a * (node.utilization - s.util);
+      s.inflowRps += a * (node.inflowRate - s.inflowRps);
+      s.drainRps += a * (node.drainRate - s.drainRps);
+    }
+    for (const edge of this.edges) {
+      edge.smoothRps += a * (edge.flow - edge.smoothRps);
+    }
+    for (const source of this.sources) {
+      source.latencyEstimateMs += a * (source.totalMs - source.latencyEstimateMs);
+    }
+
+    let offered = 0;
+    let failed = 0;
+    let completed = 0;
+    let inFlight = 0;
+    for (const source of this.sources) {
+      offered += source.lambda;
+      failed += source.lambda * source.totalErr;
+      completed += source.lambda * source.totalDone;
+      inFlight += (source.lambda * Math.min(source.totalMs, source.input.params.timeoutMs)) / 1000;
+    }
+    const g = this.globalSmooth;
+    g.offered += a * (offered - g.offered);
+    g.failed += a * (failed - g.failed);
+    g.completed += a * (completed - g.completed);
+    g.inFlight += a * (inFlight - g.inFlight);
+  }
+
+  private globalStats(): GlobalLiveStats {
+    const latencies: number[] = [];
+    let timeouts = 0;
+    let completed = 0;
+    for (let i = this.sampleHead; i < this.samples.length; i++) {
+      const sample = this.samples[i];
+      if (sample.outcome === 2) continue;
+      completed++;
+      if (sample.outcome === 1) timeouts++;
+      else latencies.push(sample.latencyMs);
+    }
+    latencies.sort((a, b) => a - b);
+
+    const g = this.globalSmooth;
+    const analyticError = g.offered > 1e-9 ? clamp01(g.failed / g.offered) : 0;
+    const timeoutFraction = completed > 0 ? timeouts / completed : 0;
+    const errorRate = 1 - (1 - analyticError) * (1 - timeoutFraction);
+    const average = latencies.length > 0 ? latencies.reduce((sum, value) => sum + value, 0) / latencies.length : null;
+
+    return {
+      // Request hoàn tất trong hạn timeout; không tính request còn đang chờ trong hàng đợi
+      throughput: Math.max(0, g.completed) * (1 - timeoutFraction),
+      offered: g.offered,
+      errorRate,
+      avgLatencyMs: average,
+      p50LatencyMs: percentile(latencies, 0.5),
+      p95LatencyMs: percentile(latencies, 0.95),
+      p99LatencyMs: percentile(latencies, 0.99),
+      inFlight: g.inFlight,
+    };
+  }
+
+  private pushSeriesPoint(): void {
+    this.series.push({ t: Math.round(this.time), ...this.globalStats() });
+    if (this.series.length > MAX_SERIES_POINTS) {
+      const drop = this.series.length - MAX_SERIES_POINTS;
+      this.series.splice(0, drop);
+      this.seriesCursor = Math.max(0, this.seriesCursor - drop);
+    }
+  }
+
+  private nodeStats(node: RuntimeNode): NodeLiveStats {
+    const s = node.smooth;
+    const spec = node.spec;
+    const t = this.time;
+    const errShare = s.inRps > 1e-6 ? s.errRps / s.inRps : 0;
+    const rejectShare = s.inRps > 1e-6 ? s.rejectRps / s.inRps : 0;
+    const memoryRatio = node.memoryLimitMb > 0 ? node.memoryMb / node.memoryLimitMb : 0;
+    const backlogGrowing =
+      (spec.routing === 'queue' || spec.routing === 'stream') && node.queue > 1 && s.inflowRps > s.drainRps * 1.02;
+
+    let alert: string | null = null;
+    if (node.down) alert = node.downReason;
+    else if (node.crashAlertUntil > t) alert = 'Out of memory — instances restarting';
+    else if (rejectShare > 0.001 && s.rejectRps > 0.05) alert = spec.rejectAlert;
+    else if (backlogGrowing) alert = spec.saturatedAlert;
+    else if (spec.mode !== 'infinite' && spec.routing !== 'queue' && s.util >= 0.9) alert = spec.saturatedAlert;
+    else if (Number.isFinite(spec.connectionLimit) && s.util >= 0.9) alert = spec.saturatedAlert;
+    else if (memoryRatio >= 0.85) alert = 'Memory pressure';
+    else if (node.isSource && node.out.length === 0) alert = 'Not connected';
+    else if (spec.routing === 'split' && !node.isSource && node.out.length === 0 && s.inRps > 0.01) alert = 'No targets connected';
+
+    let status: NodeLiveStatus;
+    if (node.down) status = 'down';
+    else if (s.inRps < 0.01 && node.queue < 0.5) status = 'idle';
+    else if (errShare > 0.05 || s.util >= 0.95 || node.crashAlertUntil > t) status = 'critical';
+    else if (errShare > 0.005 || s.util >= 0.8 || alert !== null) status = 'warning';
+    else status = 'healthy';
+
+    const stats: NodeLiveStats = {
+      status,
+      alert,
+      inRps: s.inRps,
+      okRps: s.okRps,
+      errRps: s.errRps,
+      utilization: clamp01(s.util),
+      utilizationLabel: node.isSource ? 'Users busy' : spec.utilizationLabel,
+      queue: node.queue,
+      latencyMs: node.ownMs,
+    };
+    if (node.memoryLimitMb > 0) {
+      stats.memoryMb = node.memoryMb;
+      stats.memoryLimitMb = node.memoryLimitMb;
+    }
+    if (node.input.kind === 'serverGroup') {
+      stats.instances = node.instances;
+      stats.pendingInstances = node.pending.reduce((sum, batch) => sum + batch.count, 0);
+    }
+    if (node.isMessaging) stats.backlog = node.queue;
+    return stats;
+  }
+}

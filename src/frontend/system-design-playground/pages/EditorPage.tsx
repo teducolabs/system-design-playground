@@ -24,6 +24,7 @@ import type { NodeModel, EdgeModel } from '../services/types/diagram.types';
 import type { SystemMetrics } from '../services/types/metrics.types';
 import sampleDiagram from '../mock-data/sample-diagram.json';
 import { toNodeModel } from '../diagram/nodeFactory';
+import { useLiveSimulationSync } from '../hooks/useLiveSimulationSync';
 
 interface EditorPageProps {
   isSimulating: boolean;
@@ -61,6 +62,9 @@ export const EditorPage: React.FC<EditorPageProps> = ({
   const selectNode = useDiagramStore((state) => state.selectNode);
   const loadDiagram = useDiagramStore((state) => state.loadDiagram);
   const serializeDiagram = useDiagramStore((state) => state.serializeDiagram);
+
+  // Mô phỏng trực tiếp: đồng bộ sơ đồ với worker, dừng khi rời trang
+  useLiveSimulationSync();
 
   // Enable auto-persistence to localStorage and get export functions
   const { exportDiagram } = useDiagramPersistence();
