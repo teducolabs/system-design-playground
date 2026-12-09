@@ -1,4 +1,5 @@
 import type { Node as ReactFlowNode, Edge as ReactFlowEdge } from 'reactflow';
+import type { ComponentKindId, ParamValues } from './catalog/types';
 
 /**
  * Node Categories - phân loại theo 5 nhóm chính
@@ -67,8 +68,19 @@ export interface NodeMetadata {
  * Custom Node Data - Dữ liệu trong node của React Flow
  */
 export interface CustomNodeData {
+  /** Tên hiển thị, người dùng đổi được */
+  label?: string;
+  /** Kiểu hành vi cho mô phỏng - xem catalog/types.ts */
+  kind?: ComponentKindId;
+  /** Id mục trong catalog (ví dụ "aws-rds") */
+  componentId?: string;
+  /** Tham số tài nguyên theo schema của kind */
+  params?: ParamValues;
+  /** Nhóm cũ (5 nhóm), suy ra từ kind - vẫn dùng cho phân tích tĩnh, AI, xuất k6 */
   category: NodeCategory;
   technologies?: string[];
+  provider?: string;
+  specs?: NodeSpecs;
   props?: TechnicalProps;
   simulation?: SimulationProps;
   // Visual properties

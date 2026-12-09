@@ -1,5 +1,6 @@
 import type { SystemNode, SystemEdge } from '@/diagram.schema';
 import type { BackendDiagramContent } from '@/services/types/ai.types';
+import { toNodeModel } from '@/diagram/nodeFactory';
 
 /**
  * Map frontend NodeCategory enum values to backend format (without spaces)
@@ -24,23 +25,16 @@ export function convertToBackendFormat(
   edges: SystemEdge[]
 ): BackendDiagramContent {
   return {
-    nodes: nodes.map(node => ({
-      id: node.id,
-      type: node.type || 'custom',
-      metadata: {
-        label: node.data.category || 'Unknown',
-        category: mapCategoryToBackendFormat(node.data.category || 'Compute'),
-        specs: {
-          latencyBase: 10,
-          maxThroughput: 1000,
-          reliability: 0.99,
+    nodes: nodes.map((node) => {
+      const model = toNodeModel(node);
+      return {
+        ...model,
+        metadata: {
+          ...model.metadata,
+          category: mapCategoryToBackendFormat(model.metadata.category || 'Compute'),
         },
-        technologies: node.data.technologies,
-        props: node.data.props,
-        simulation: node.data.simulation,
-      },
-      position: node.position ? { x: node.position.x, y: node.position.y } : undefined,
-    })),
+      };
+    }),
     edges: edges.map(edge => ({
       id: edge.id,
       source: edge.source,

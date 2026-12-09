@@ -190,5 +190,5 @@ Khi chạy ở Development mode, truy cập:
 - **MediatR** cho CQRS pattern
 - **Primary Constructors** cho Dependency Injection
 - **Result Pattern** thay vì Exceptions
-- **Entity Framework Core** với SQL Server
+- **Entity Framework Core** với PostgreSQL
 - **Scalar** cho OpenAPI documentation UI

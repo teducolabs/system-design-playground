@@ -19,16 +19,8 @@ import { Toolbar } from './Toolbar';
 import { CustomNode } from './CustomNode';
 import { useDiagramStore } from '../stores/useDiagramStore';
 import { NodeCategory } from '../diagram.schema';
-
-interface CanvasProps {
-  onNodeSelect: (nodeId: string | null) => void;
-  nodes: Node[];
-  edges: Edge[];
-  onNodesChange: any;
-  onEdgesChange: any;
-  onConnect: (params: Connection) => void;
-  isSimulating: boolean;
-}
+import { LIBRARY_DRAG_MIME, findComponent, getBasicComponent } from '../catalog';
+import { createNodeData } from '../diagram/nodeFactory';
 
 interface CanvasProps {
   onNodeSelect: (nodeId: string | null) => void;
@@ -56,17 +48,6 @@ const CanvasInner: React.FC<CanvasProps> = ({
 
   // Generate unique node ID
   const getNodeId = () => `node_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
-  // Map node type to category
-  const getNodeCategory = (nodeType: string): NodeCategory => {
-    const mapping: Record<string, NodeCategory> = {
-      'compute': NodeCategory.COMPUTE,
-      'storage': NodeCategory.STORAGE,
-      'networking': NodeCategory.TRAFFIC_MANAGER,
-      'messaging': NodeCategory.MIDDLEWARE,
-    };
-    return mapping[nodeType.toLowerCase()] || NodeCategory.COMPUTE;
-  };
 
   // Validation function for connections
   const isValidConnection = useCallback(
@@ -133,10 +114,13 @@ const CanvasInner: React.FC<CanvasProps> = ({
     (event: React.DragEvent) => {
       event.preventDefault();
 
-      const nodeType = event.dataTransfer.getData('application/reactflow');
-      const label = event.dataTransfer.getData('application/label');
+      const componentId =
+        event.dataTransfer.getData(LIBRARY_DRAG_MIME) || event.dataTransfer.getData('application/reactflow');
 
-      if (!nodeType || !reactFlowWrapper.current) return;
+      if (!componentId || !reactFlowWrapper.current) return;
+
+      // Mục lạ (ví dụ kéo từ phiên bản cũ của thư viện) rơi về Server cơ bản
+      const component = findComponent(componentId) ?? getBasicComponent('server');
 
       // Get the bounds of the canvas
       const reactFlowBounds = reactFlowWrapper.current.getBoundingClientRect();
@@ -147,35 +131,14 @@ const CanvasInner: React.FC<CanvasProps> = ({
         y: event.clientY - reactFlowBounds.top,
       });
 
-      // Create new node
       const newNode = {
         id: getNodeId(),
         type: 'custom',
         position,
-        data: {
-          label: label,
-          category: getNodeCategory(nodeType),
-          technologies: [label],
-          specs: {
-            latencyBase: 10,
-            maxThroughput: 1000,
-            reliability: 0.99,
-          },
-          props: {
-            instanceCount: 1,
-            region: 'us-east-1',
-          },
-          simulation: {
-            processingTimeMs: 10,
-            failureRate: 0.001,
-            currentLoad: 0.0,
-          },
-          iconName: 'Server',
-          status: 'idle' as const,
-        },
+        data: createNodeData(component),
       };
 
-      addNode(newNode as any);
+      addNode(newNode);
     },
     [project, addNode]
   );

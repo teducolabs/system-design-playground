@@ -42,17 +42,17 @@ public sealed class RunConfiguration : IEntityTypeConfiguration<Run>
         builder.Property(r => r.ErrorRate);
 
         builder.Property(r => r.EnvironmentParams)
-            .HasColumnType("nvarchar(max)");
+            .HasColumnType("jsonb");
 
         builder.Property(r => r.ResultJson)
-            .HasColumnType("nvarchar(max)");
+            .HasColumnType("jsonb");
 
         builder.Property(r => r.ErrorMessage)
             .HasMaxLength(2000);
 
         builder.Property(r => r.CreatedAt)
             .IsRequired()
-            .HasDefaultValueSql("GETUTCDATE()");
+            .HasDefaultValueSql("now()");
 
         builder.Property(r => r.UpdatedAt);
 

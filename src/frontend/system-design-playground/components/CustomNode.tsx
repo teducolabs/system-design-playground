@@ -1,51 +1,31 @@
 import React, { memo } from 'react';
 import { Handle, Position, NodeProps } from 'reactflow';
-import { 
-  Server, 
-  Box, 
-  Database, 
-  HardDrive, 
-  Globe, 
-  Network, 
-  ShieldCheck, 
-  Layers,
-  Search,
-  Cpu,
-  Zap,
-  Activity,
-  ArrowRight,
-  Shield,
-  Package,
-  ShoppingCart,
-  Workflow
-} from 'lucide-react';
+import { findComponent, getKind, isComponentKind, type ParamDefinition } from '../catalog';
+import { getIcon } from '../catalog/iconRegistry';
 
-const IconMap: Record<string, React.FC<any>> = {
-  Server, 
-  Box, 
-  Database, 
-  HardDrive, 
-  Globe, 
-  Network, 
-  ShieldCheck, 
-  Layers, 
-  Search, 
-  Cpu, 
-  Zap,
-  Shield,
-  Package,
-  ShoppingCart,
-  Workflow
-};
+const MAX_HEADLINE_PARAMS = 3;
+
+function formatParam(definition: ParamDefinition, value: number | undefined): string {
+  if (value === undefined) return '—';
+  const text = definition.integer
+    ? value.toLocaleString()
+    : value.toLocaleString(undefined, { maximumFractionDigits: definition.max === 1 ? 3 : 1 });
+  return definition.unit ? `${text} ${definition.unit}` : text;
+}
 
 export const CustomNode = memo(({ data, selected }: NodeProps<any>) => {
   // Safe access to data
   const safeData = data || {};
-  const Icon = safeData.iconName ? IconMap[safeData.iconName] : Box;
-  
-  // Extract data
-  const category = safeData.category || safeData.type || 'Unknown';
-  const technologies = safeData.technologies?.join(', ') || safeData.subLabel || 'N/A';
+  const Icon = getIcon(safeData.iconName);
+  const kind = isComponentKind(safeData.kind) ? getKind(safeData.kind) : undefined;
+  const component = findComponent(safeData.componentId);
+
+  // Tiêu đề: label người dùng đặt; dòng phụ: sản phẩm · kiểu hành vi
+  const title = safeData.label || safeData.technologies?.join(', ') || safeData.subLabel || 'N/A';
+  const subtitleParts = [component && component.label !== title ? component.label : undefined, kind?.label ?? safeData.category];
+  const subtitle = subtitleParts.filter(Boolean).join(' · ') || 'Unknown';
+  const headlineParams = kind ? kind.params.filter((p) => p.headline).slice(0, MAX_HEADLINE_PARAMS) : [];
+  const params: Record<string, number> = safeData.params || {};
   const isSimulating = safeData.isSimulating;
   const simulation = safeData.simulation || {};
   const props = safeData.props || {};
@@ -91,36 +71,42 @@ export const CustomNode = memo(({ data, selected }: NodeProps<any>) => {
           {/* Label Info */}
           <div className="flex flex-col min-w-0 flex-1">
             <span className="text-sm font-bold text-white truncate leading-tight">
-              {technologies}
+              {title}
             </span>
             <span className="text-[10px] text-slate-500 uppercase tracking-wider truncate mt-0.5">
-              {category}
+              {subtitle}
             </span>
           </div>
         </div>
 
         {/* Quick Stats */}
         <div className="space-y-1.5 pt-3 border-t border-slate-800">
-          {/* Instance Count */}
-          <div className="flex justify-between items-center text-[11px]">
-            <span className="text-slate-400">Instances</span>
-            <span className="text-cyan-400 font-mono font-semibold">{instanceCount}x</span>
-          </div>
-          
-          {/* Latency */}
-          {latency !== undefined && (
-            <div className="flex justify-between items-center text-[11px]">
-              <span className="text-slate-400">Latency</span>
-              <span className="text-amber-400 font-mono font-semibold">{latency}ms</span>
-            </div>
-          )}
-          
-          {/* Reliability */}
-          {reliability !== null && (
-            <div className="flex justify-between items-center text-[11px]">
-              <span className="text-slate-400">Uptime</span>
-              <span className="text-emerald-400 font-mono font-semibold">{reliability}%</span>
-            </div>
+          {headlineParams.length > 0 ? (
+            headlineParams.map((definition) => (
+              <div key={definition.key} className="flex justify-between items-center text-[11px]">
+                <span className="text-slate-400">{definition.label}</span>
+                <span className="text-cyan-400 font-mono font-semibold">{formatParam(definition, params[definition.key])}</span>
+              </div>
+            ))
+          ) : (
+            <>
+              <div className="flex justify-between items-center text-[11px]">
+                <span className="text-slate-400">Instances</span>
+                <span className="text-cyan-400 font-mono font-semibold">{instanceCount}x</span>
+              </div>
+              {latency !== undefined && (
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-slate-400">Latency</span>
+                  <span className="text-amber-400 font-mono font-semibold">{latency}ms</span>
+                </div>
+              )}
+              {reliability !== null && (
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-slate-400">Uptime</span>
+                  <span className="text-emerald-400 font-mono font-semibold">{reliability}%</span>
+                </div>
+              )}
+            </>
           )}
         </div>
 

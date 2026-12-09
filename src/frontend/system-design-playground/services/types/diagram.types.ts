@@ -1,3 +1,5 @@
+import type { ComponentKindId, ParamValues } from '../../catalog/types';
+
 // ============================================
 // Diagram Models - Khớp 100% với C# Backend Models
 // ============================================
@@ -59,6 +61,10 @@ export interface NodeMetadata {
   simulation?: SimulationProps;
   iconName?: string;
   status?: string;
+  /** Khớp với C# NodeMetadata.Kind (enum ComponentKind) */
+  kind?: ComponentKindId;
+  componentId?: string;
+  params?: ParamValues;
 }
 
 /**

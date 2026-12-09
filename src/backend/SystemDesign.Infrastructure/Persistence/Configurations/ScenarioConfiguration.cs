@@ -33,7 +33,7 @@ public sealed class ScenarioConfiguration : IEntityTypeConfiguration<Scenario>
 
         builder.Property(s => s.ContentJson)
             .IsRequired()
-            .HasColumnType("nvarchar(max)");
+            .HasColumnType("jsonb");
 
         builder.Property(s => s.IsSnapshot)
             .IsRequired()
@@ -41,7 +41,7 @@ public sealed class ScenarioConfiguration : IEntityTypeConfiguration<Scenario>
 
         builder.Property(s => s.CreatedAt)
             .IsRequired()
-            .HasDefaultValueSql("GETUTCDATE()");
+            .HasDefaultValueSql("now()");
 
         builder.Property(s => s.UpdatedAt);
 

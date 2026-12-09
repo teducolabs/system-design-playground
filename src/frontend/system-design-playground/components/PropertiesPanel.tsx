@@ -11,6 +11,10 @@ import { calculateWhatIf } from '../services/metrics.service';
 import { ImpactPanel } from './ImpactPanel';
 import type { SystemMetrics, MetricsDiff, DiagramContent } from '../services/types/metrics.types';
 import { debounce } from '../utils/debounce';
+import { getKind, isComponentKind, findComponent } from '../catalog';
+import { getIcon } from '../catalog/iconRegistry';
+import { toNodeModel } from '../diagram/nodeFactory';
+import { ResourceParams } from './ResourceParams';
 
 interface PropertiesPanelProps {
   currentMetrics?: SystemMetrics | null;
@@ -60,22 +64,7 @@ const PropertiesPanelComponent: React.FC<PropertiesPanelProps> = ({
         updatedAt: new Date().toISOString(),
         version: 1,
       },
-      nodes: nodes.map(node => ({
-        id: node.id,
-        type: node.type || 'customNode',
-        metadata: {
-          label: node.data.label || node.id,
-          category: node.data.category || 'Compute',
-          specs: node.data.specs || { latencyBase: 10, maxThroughput: 1000, reliability: 0.99 },
-          technologies: node.data.technologies || [],
-          provider: node.data.provider,
-          props: node.data.props,
-          simulation: node.data.simulation || { processingTimeMs: 10, failureRate: 0.001 },
-          iconName: node.data.iconName,
-          status: node.data.status,
-        },
-        position: node.position,
-      })),
+      nodes: nodes.map(toNodeModel),
       edges: edges.map(edge => ({
         id: edge.id,
         source: edge.source,
@@ -186,9 +175,14 @@ const PropertiesPanelComponent: React.FC<PropertiesPanelProps> = ({
   }
 
   // Extract data theo NodeModel structure
-  const category = selectedNode.data.category || 'Unknown';
+  const kind = isComponentKind(selectedNode.data.kind) ? selectedNode.data.kind : undefined;
+  const kindLabel = kind ? getKind(kind).label : undefined;
+  const catalogComponent = findComponent(selectedNode.data.componentId);
+  const NodeIcon = getIcon(selectedNode.data.iconName);
+  const category = kindLabel ?? (selectedNode.data.category || 'Unknown');
   const label = selectedNode.data.label || selectedNode.id;
-  const technologies = selectedNode.data.technologies?.join(', ') || 'N/A';
+  const technologies =
+    catalogComponent?.label ?? (selectedNode.data.technologies?.join(', ') || 'N/A');
   const provider = selectedNode.data.provider || '';
   const iconName = selectedNode.data.iconName || 'Server';
   const status = selectedNode.data.status || 'idle';
@@ -225,7 +219,7 @@ const PropertiesPanelComponent: React.FC<PropertiesPanelProps> = ({
         <div className="space-y-3">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center text-primary border border-primary/20">
-              <Server className="w-6 h-6" />
+              <NodeIcon className="w-6 h-6" />
             </div>
             <div className="flex-1">
               <h3 className="text-base font-semibold text-white">{category}</h3>
@@ -273,7 +267,20 @@ const PropertiesPanelComponent: React.FC<PropertiesPanelProps> = ({
 
         <hr className="border-border" />
 
-        {/* Node Specs - Performance Metrics */}
+        {/* Resource params - dùng cho engine mô phỏng theo thời gian */}
+        {kind && (
+          <>
+            <ResourceParams
+              kind={kind}
+              componentId={selectedNode.data.componentId}
+              params={selectedNode.data.params}
+              onChange={(params) => updateNodeData(selectedNode.id, { params })}
+            />
+            <hr className="border-border" />
+          </>
+        )}
+
+        {/* Node Specs - Performance Metrics (phân tích tĩnh ở backend) */}
         <div className="space-y-3">
           <h4 className="text-[10px] font-bold uppercase tracking-wider text-secondary flex items-center gap-2">
             <Zap className="w-3.5 h-3.5" />

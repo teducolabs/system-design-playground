@@ -24,7 +24,7 @@ public sealed class DiagramConfiguration : IEntityTypeConfiguration<Diagram>
 
         builder.Property(d => d.JsonData)
             .IsRequired()
-            .HasColumnType("nvarchar(max)");
+            .HasColumnType("jsonb");
 
         builder.Property(d => d.Version)
             .IsRequired()
@@ -35,7 +35,7 @@ public sealed class DiagramConfiguration : IEntityTypeConfiguration<Diagram>
 
         builder.Property(d => d.CreatedAt)
             .IsRequired()
-            .HasDefaultValueSql("GETUTCDATE()");
+            .HasDefaultValueSql("now()");
 
         builder.Property(d => d.UpdatedAt);
 

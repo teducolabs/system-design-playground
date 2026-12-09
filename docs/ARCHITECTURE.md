@@ -246,7 +246,7 @@ Frontend Request
 - **Minimal API** - Không Controllers
 - **MediatR** - CQRS pattern
 - **Entity Framework Core** - ORM
-- **SQL Server** - Database
+- **PostgreSQL** - Database (jsonb)
 - **Result Pattern** - Error handling thay exceptions
 - **Scalar** - OpenAPI documentation UI
 - **Clean Architecture** - Separation of concerns

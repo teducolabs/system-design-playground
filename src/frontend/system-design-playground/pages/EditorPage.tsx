@@ -23,6 +23,7 @@ import type { SimulationRequest } from '../services/types/simulation.types';
 import type { NodeModel, EdgeModel } from '../services/types/diagram.types';
 import type { SystemMetrics } from '../services/types/metrics.types';
 import sampleDiagram from '../mock-data/sample-diagram.json';
+import { toNodeModel } from '../diagram/nodeFactory';
 
 interface EditorPageProps {
   isSimulating: boolean;
@@ -289,31 +290,8 @@ export const EditorPage: React.FC<EditorPageProps> = ({
       return;
     }
 
-    // Convert SystemNode to NodeModel với đầy đủ metadata structure
-    const simulationNodes: NodeModel[] = nodes.map((node) => ({
-      id: node.id,
-      type: node.type || 'custom',
-      metadata: {
-        label: node.data.label || node.id,
-        category: node.data.category || 'Compute',
-        specs: {
-          latencyBase: node.data.latency || node.data.simulation?.processingTimeMs || 10,
-          maxThroughput: node.data.maxThroughput || 1000,
-          reliability: node.data.reliability || 0.99,
-        },
-        technologies: node.data.technologies || [],
-        props: node.data.props || {},
-        simulation: {
-          processingTimeMs: node.data.simulation?.processingTimeMs || 10,
-          failureRate: node.data.simulation?.failureRate || 0.001,
-          queueSize: node.data.simulation?.queueSize,
-          currentLoad: node.data.simulation?.currentLoad,
-        },
-        iconName: node.data.iconName,
-        status: node.data.status || 'idle',
-      },
-      position: node.position,
-    }));
+    // Convert SystemNode to NodeModel - dùng chung converter với lưu sơ đồ để specs chỉnh trong panel được tính vào mô phỏng
+    const simulationNodes: NodeModel[] = nodes.map(toNodeModel);
 
     console.log('🔍 All simulation nodes:', simulationNodes);
 

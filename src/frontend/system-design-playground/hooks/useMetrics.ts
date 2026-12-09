@@ -8,6 +8,7 @@ import { calculateMetrics } from '../services/metrics.service';
 import type { SystemMetrics, DiagramContent } from '../services/types/metrics.types';
 import { useDiagramStore } from '../stores/useDiagramStore';
 import { debounce } from '../utils/debounce';
+import { toNodeModel } from '../diagram/nodeFactory';
 
 export function useMetrics() {
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
@@ -30,29 +31,7 @@ export function useMetrics() {
         updatedAt: new Date().toISOString(),
         version: 1,
       },
-      nodes: nodes.map(node => ({
-        id: node.id,
-        type: node.type || 'customNode',
-        metadata: {
-          label: node.data.label || node.id,
-          category: node.data.category || 'Compute',
-          specs: node.data.specs || { 
-            latencyBase: 10, 
-            maxThroughput: 1000, 
-            reliability: 0.99 
-          },
-          technologies: node.data.technologies || [],
-          provider: node.data.provider,
-          props: node.data.props,
-          simulation: node.data.simulation || { 
-            processingTimeMs: 10, 
-            failureRate: 0.001 
-          },
-          iconName: node.data.iconName,
-          status: node.data.status,
-        },
-        position: node.position,
-      })),
+      nodes: nodes.map(toNodeModel),
       edges: edges.map(edge => ({
         id: edge.id,
         source: edge.source,

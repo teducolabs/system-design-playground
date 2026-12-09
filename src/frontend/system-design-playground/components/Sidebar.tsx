@@ -1,118 +1,160 @@
-import React, { useState } from 'react';
-import { 
-  Server, 
-  Box, 
-  Database, 
-  HardDrive, 
-  Globe, 
-  Network, 
-  ShieldCheck, 
-  Layers,
-  Search,
-  Cpu,
-  Zap
-} from 'lucide-react';
-import { LibraryCategory, NodeType } from '../types';
+import React, { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, Search, Zap } from 'lucide-react';
+import { COMPONENTS, GROUPS, LIBRARY_DRAG_MIME, SECTIONS, getIconName, getKind, type CatalogComponent } from '../catalog';
+import { getIcon } from '../catalog/iconRegistry';
 
-const COMPONENT_LIBRARY: LibraryCategory[] = [
-  {
-    title: "Compute",
-    items: [
-      { type: NodeType.COMPUTE, label: "Server", iconName: "Server", color: "text-purple-400" },
-      { type: NodeType.COMPUTE, label: "Function", iconName: "Zap", color: "text-blue-400" },
-      { type: NodeType.COMPUTE, label: "Container", iconName: "Box", color: "text-orange-400" },
-      { type: NodeType.COMPUTE, label: "Worker", iconName: "Cpu", color: "text-green-400" },
-    ]
-  },
-  {
-    title: "Storage",
-    items: [
-      { type: NodeType.STORAGE, label: "SQL Database", iconName: "Database", color: "text-yellow-400" },
-      { type: NodeType.STORAGE, label: "NoSQL Store", iconName: "Database", color: "text-red-400" },
-      { type: NodeType.STORAGE, label: "Object Storage", iconName: "HardDrive", color: "text-cyan-400" },
-    ]
-  },
-  {
-    title: "Networking",
-    items: [
-      { type: NodeType.NETWORKING, label: "CDN", iconName: "Globe", color: "text-gray-400" },
-      { type: NodeType.NETWORKING, label: "Load Balancer", iconName: "Network", color: "text-indigo-400" },
-      { type: NodeType.NETWORKING, label: "Firewall", iconName: "ShieldCheck", color: "text-red-500" },
-    ]
-  },
-  {
-    title: "Messaging",
-    items: [
-      { type: NodeType.MESSAGING, label: "Queue", iconName: "Layers", color: "text-fuchsia-400" },
-    ]
-  }
-];
+const ALL_GROUPS = 'all';
 
-const IconMap: Record<string, React.FC<any>> = {
-  Server, Box, Database, HardDrive, Globe, Network, ShieldCheck, Layers, Search, Cpu, Zap
-};
+const groupLabelById = new Map(GROUPS.map((g) => [g.id, g.label]));
+
+function matchesSearch(component: CatalogComponent, term: string): boolean {
+  if (!term) return true;
+  const kindLabel = getKind(component.kind).label;
+  const groupLabel = groupLabelById.get(component.group) ?? '';
+  return [component.label, kindLabel, groupLabel].some((text) => text.toLowerCase().includes(term));
+}
 
 export const Sidebar: React.FC = () => {
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState('');
+  const [activeGroup, setActiveGroup] = useState<string>(ALL_GROUPS);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
-  const onDragStart = (event: React.DragEvent, nodeType: string, label: string) => {
-    event.dataTransfer.setData('application/reactflow', nodeType);
-    event.dataTransfer.setData('application/label', label);
+  const term = searchTerm.trim().toLowerCase();
+
+  // Số mục mỗi nhóm, tính theo ô tìm kiếm để người dùng thấy nhóm nào còn kết quả
+  const groupCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const component of COMPONENTS) {
+      if (matchesSearch(component, term)) {
+        counts.set(component.group, (counts.get(component.group) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [term]);
+
+  const sections = useMemo(() => {
+    const visible = COMPONENTS.filter(
+      (component) =>
+        (activeGroup === ALL_GROUPS || component.group === activeGroup) && matchesSearch(component, term)
+    );
+    return SECTIONS.map((section) => ({
+      ...section,
+      items: visible
+        .filter((component) => component.section === section.id)
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    })).filter((section) => section.items.length > 0);
+  }, [activeGroup, term]);
+
+  const totalVisible = Array.from(groupCounts.values()).reduce((sum, count) => sum + count, 0);
+
+  const onDragStart = (event: React.DragEvent, component: CatalogComponent) => {
+    event.dataTransfer.setData(LIBRARY_DRAG_MIME, component.id);
+    // Giữ key cũ để các listener khác vẫn nhận được
+    event.dataTransfer.setData('application/reactflow', component.id);
     event.dataTransfer.effectAllowed = 'move';
   };
+
+  const toggleSection = (sectionId: string) =>
+    setCollapsed((state) => ({ ...state, [sectionId]: !state[sectionId] }));
+
+  const chipClass = (active: boolean) =>
+    `px-2 py-0.5 rounded-full text-[10px] font-medium border transition-colors ${
+      active
+        ? 'bg-primary/20 border-primary/60 text-white'
+        : 'bg-background border-border text-secondary hover:text-white hover:border-gray-500'
+    }`;
 
   return (
     <aside className="w-64 bg-surface border-r border-border flex flex-col shrink-0 z-10 h-full">
       {/* Search */}
-      <div className="p-4 border-b border-border">
+      <div className="p-4 pb-3 border-b border-border space-y-3">
         <div className="relative">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 text-secondary w-4 h-4" />
-          <input 
-            className="w-full bg-background border border-border rounded-md py-1.5 pl-8 pr-3 text-xs text-white placeholder-secondary focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" 
-            placeholder="Search components..." 
+          <input
+            className="w-full bg-background border border-border rounded-md py-1.5 pl-8 pr-3 text-xs text-white placeholder-secondary focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+            placeholder="Search Postgres, Redis, Lambda..."
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
+
+        {/* Group filter */}
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={chipClass(activeGroup === ALL_GROUPS)} onClick={() => setActiveGroup(ALL_GROUPS)}>
+            All <span className="opacity-60">{totalVisible}</span>
+          </button>
+          {GROUPS.map((group) => (
+            <button
+              key={group.id}
+              type="button"
+              className={chipClass(activeGroup === group.id)}
+              onClick={() => setActiveGroup(group.id)}
+            >
+              {group.label} <span className="opacity-60">{groupCounts.get(group.id) ?? 0}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Library List */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-6">
-        {COMPONENT_LIBRARY.map((category) => (
-          <div key={category.title}>
-            <h3 className="px-3 text-[10px] uppercase font-bold text-secondary tracking-wider mb-2">
-              {category.title}
-            </h3>
-            <div className="grid grid-cols-2 gap-2 px-1">
-              {category.items
-                .filter(item => item.label.toLowerCase().includes(searchTerm.toLowerCase()))
-                .map((item) => {
-                  const Icon = IconMap[item.iconName] || Box;
-                  return (
-                    <div 
-                      key={item.label}
-                      className="group flex flex-col items-center justify-center gap-2 p-3 rounded hover:bg-surface-hover border border-transparent hover:border-border cursor-grab active:cursor-grabbing transition-all active:bg-primary/10 active:border-primary/50"
-                      draggable
-                      onDragStart={(event) => onDragStart(event, item.type, item.label)}
-                    >
-                      <Icon className={`w-5 h-5 ${item.color}`} />
-                      <span className="text-xs font-medium text-gray-300">{item.label}</span>
-                    </div>
-                  );
-                })}
+      <div className="flex-1 overflow-y-auto py-2">
+        {sections.length === 0 && (
+          <p className="px-4 py-6 text-xs text-secondary text-center">No components match “{searchTerm}”.</p>
+        )}
+        {sections.map((section) => {
+          const isCollapsed = collapsed[section.id];
+          return (
+            <div key={section.id} className="mb-2">
+              <button
+                type="button"
+                className="w-full flex items-center justify-between px-4 py-1.5 text-[10px] uppercase font-bold text-secondary tracking-wider hover:text-white"
+                onClick={() => toggleSection(section.id)}
+              >
+                <span className="flex items-center gap-1">
+                  {isCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                  {section.label}
+                </span>
+                <span className="font-mono">{section.items.length}</span>
+              </button>
+              {!isCollapsed && (
+                <div className="px-2">
+                  {section.items.map((component) => {
+                    const Icon = getIcon(getIconName(component, component.kind));
+                    return (
+                      <div
+                        key={component.id}
+                        className="flex items-center gap-2.5 px-2 py-1.5 rounded border border-transparent hover:bg-surface-hover hover:border-border cursor-grab active:cursor-grabbing active:bg-primary/10 active:border-primary/50 transition-colors"
+                        draggable
+                        onDragStart={(event) => onDragStart(event, component)}
+                        title={`${component.label} — ${getKind(component.kind).label}`}
+                      >
+                        <div className="w-7 h-7 rounded-md bg-background border border-border flex items-center justify-center shrink-0">
+                          <Icon className="w-4 h-4 text-gray-300" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-gray-200 truncate">{component.label}</div>
+                          <div className="text-[10px] text-secondary truncate">
+                            {groupLabelById.get(component.group)} · {getKind(component.kind).label}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      {/* Footer / Pro Tip */}
+      {/* Footer */}
       <div className="p-4 border-t border-border bg-background/50">
         <div className="flex items-center gap-3 p-3 bg-primary/10 border border-primary/20 rounded-lg">
           <Zap className="text-primary w-4 h-4" />
           <div className="flex flex-col">
-            <span className="text-xs font-medium text-white">Pro Tip</span>
-            <span className="text-[10px] text-secondary">Hold Shift to snap to grid.</span>
+            <span className="text-xs font-medium text-white">{COMPONENTS.length} components</span>
+            <span className="text-[10px] text-secondary">Drag onto the canvas to add.</span>
           </div>
         </div>
       </div>

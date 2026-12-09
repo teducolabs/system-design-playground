@@ -1,0 +1,1000 @@
+{
+  "schemaVersion": 1,
+  "kinds": [
+    {
+      "id": "trafficSource",
+      "label": "Traffic source",
+      "role": "source",
+      "legacyCategory": "Entry Point",
+      "icon": "Users",
+      "params": [
+        {
+          "key": "users",
+          "label": "Users",
+          "group": "Load",
+          "default": 100,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "requestsPerSecond",
+          "label": "Rate",
+          "group": "Load",
+          "default": 100,
+          "min": 0,
+          "unit": "req/s",
+          "headline": true
+        },
+        {
+          "key": "timeoutMs",
+          "label": "Client timeout",
+          "group": "Limits",
+          "default": 30000,
+          "min": 0,
+          "unit": "ms",
+          "integer": true
+        }
+      ]
+    },
+    {
+      "id": "dns",
+      "label": "DNS",
+      "role": "router",
+      "legacyCategory": "Traffic Manager",
+      "icon": "Signpost",
+      "params": [
+        {
+          "key": "lookupMs",
+          "label": "Lookup time",
+          "group": "General",
+          "default": 20,
+          "min": 0,
+          "unit": "ms",
+          "headline": true
+        },
+        {
+          "key": "cacheTtlSec",
+          "label": "Cache TTL",
+          "group": "General",
+          "default": 60,
+          "min": 0,
+          "unit": "s",
+          "integer": true,
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "cdn",
+      "label": "CDN",
+      "role": "router",
+      "legacyCategory": "Traffic Manager",
+      "icon": "Globe",
+      "params": [
+        {
+          "key": "cacheHitRatio",
+          "label": "Cache hit ratio",
+          "group": "General",
+          "default": 0.8,
+          "min": 0,
+          "max": 1,
+          "step": 0.01,
+          "headline": true
+        },
+        {
+          "key": "edgeLatencyMs",
+          "label": "Edge latency",
+          "group": "General",
+          "default": 15,
+          "min": 0,
+          "unit": "ms",
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "loadBalancer",
+      "label": "Load balancer",
+      "role": "router",
+      "legacyCategory": "Traffic Manager",
+      "icon": "Network",
+      "params": [
+        {
+          "key": "maxConnections",
+          "label": "Max connections",
+          "group": "Limits",
+          "default": 10000,
+          "min": 0,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "overheadMs",
+          "label": "Routing overhead",
+          "group": "General",
+          "default": 1,
+          "min": 0,
+          "unit": "ms",
+          "step": 0.1,
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "apiGateway",
+      "label": "API gateway",
+      "role": "router",
+      "legacyCategory": "Traffic Manager",
+      "icon": "Router",
+      "params": [
+        {
+          "key": "rateLimitPerSecond",
+          "label": "Rate limit",
+          "group": "Limits",
+          "default": 5000,
+          "min": 0,
+          "unit": "req/s",
+          "headline": true
+        },
+        {
+          "key": "overheadMs",
+          "label": "Gateway overhead",
+          "group": "General",
+          "default": 3,
+          "min": 0,
+          "unit": "ms",
+          "step": 0.1,
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "server",
+      "label": "Server",
+      "role": "compute",
+      "legacyCategory": "Compute",
+      "icon": "Server",
+      "params": [
+        {
+          "key": "vcpu",
+          "label": "vCPU cores",
+          "group": "Compute",
+          "default": 4,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "cpuMsPerRequest",
+          "label": "CPU time / request",
+          "group": "Compute",
+          "default": 20,
+          "min": 0.1,
+          "unit": "ms",
+          "step": 0.1,
+          "headline": true
+        },
+        {
+          "key": "ramGb",
+          "label": "RAM",
+          "group": "Memory",
+          "default": 8,
+          "min": 0.25,
+          "unit": "GB",
+          "step": 0.25,
+          "headline": true
+        },
+        {
+          "key": "baseMemoryMb",
+          "label": "Base memory",
+          "group": "Memory",
+          "default": 1024,
+          "min": 0,
+          "unit": "MB",
+          "integer": true
+        },
+        {
+          "key": "memoryMbPerRequest",
+          "label": "Memory / request",
+          "group": "Memory",
+          "default": 4,
+          "min": 0,
+          "unit": "MB",
+          "step": 0.1
+        },
+        {
+          "key": "maxQueued",
+          "label": "Max queued",
+          "group": "Limits",
+          "default": 2000,
+          "min": 0,
+          "integer": true
+        },
+        {
+          "key": "autoRestartSec",
+          "label": "Auto-restart after",
+          "group": "Limits",
+          "default": 0,
+          "min": 0,
+          "unit": "s",
+          "integer": true,
+          "help": "0 = không tự khởi động lại"
+        }
+      ]
+    },
+    {
+      "id": "serverGroup",
+      "label": "Server group",
+      "role": "compute",
+      "legacyCategory": "Compute",
+      "icon": "Boxes",
+      "params": [
+        {
+          "key": "instances",
+          "label": "Instances",
+          "group": "Scaling",
+          "default": 3,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "minInstances",
+          "label": "Min instances",
+          "group": "Scaling",
+          "default": 2,
+          "min": 0,
+          "integer": true
+        },
+        {
+          "key": "maxInstances",
+          "label": "Max instances",
+          "group": "Scaling",
+          "default": 10,
+          "min": 1,
+          "integer": true
+        },
+        {
+          "key": "scaleOutCpuPct",
+          "label": "Scale out at CPU",
+          "group": "Scaling",
+          "default": 70,
+          "min": 1,
+          "unit": "%",
+          "max": 100,
+          "integer": true
+        },
+        {
+          "key": "instanceStartSec",
+          "label": "Instance start time",
+          "group": "Scaling",
+          "default": 60,
+          "min": 0,
+          "unit": "s",
+          "integer": true
+        },
+        {
+          "key": "vcpu",
+          "label": "vCPU cores",
+          "group": "Compute",
+          "default": 2,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "cpuMsPerRequest",
+          "label": "CPU time / request",
+          "group": "Compute",
+          "default": 20,
+          "min": 0.1,
+          "unit": "ms",
+          "step": 0.1,
+          "headline": true
+        },
+        {
+          "key": "ramGb",
+          "label": "RAM",
+          "group": "Memory",
+          "default": 4,
+          "min": 0.25,
+          "unit": "GB",
+          "step": 0.25,
+          "headline": true
+        },
+        {
+          "key": "baseMemoryMb",
+          "label": "Base memory",
+          "group": "Memory",
+          "default": 512,
+          "min": 0,
+          "unit": "MB",
+          "integer": true
+        },
+        {
+          "key": "memoryMbPerRequest",
+          "label": "Memory / request",
+          "group": "Memory",
+          "default": 4,
+          "min": 0,
+          "unit": "MB",
+          "step": 0.1
+        },
+        {
+          "key": "maxQueued",
+          "label": "Max queued",
+          "group": "Limits",
+          "default": 1000,
+          "min": 0,
+          "integer": true
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "label": "Worker",
+      "role": "compute",
+      "legacyCategory": "Compute",
+      "icon": "Cpu",
+      "params": [
+        {
+          "key": "vcpu",
+          "label": "vCPU cores",
+          "group": "Compute",
+          "default": 2,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "cpuMsPerRequest",
+          "label": "CPU time / job",
+          "group": "Compute",
+          "default": 100,
+          "min": 0.1,
+          "unit": "ms",
+          "step": 0.1,
+          "headline": true
+        },
+        {
+          "key": "ramGb",
+          "label": "RAM",
+          "group": "Memory",
+          "default": 4,
+          "min": 0.25,
+          "unit": "GB",
+          "step": 0.25,
+          "headline": true
+        },
+        {
+          "key": "baseMemoryMb",
+          "label": "Base memory",
+          "group": "Memory",
+          "default": 512,
+          "min": 0,
+          "unit": "MB",
+          "integer": true
+        },
+        {
+          "key": "memoryMbPerRequest",
+          "label": "Memory / job",
+          "group": "Memory",
+          "default": 16,
+          "min": 0,
+          "unit": "MB",
+          "step": 0.1
+        },
+        {
+          "key": "concurrency",
+          "label": "Concurrency",
+          "group": "Limits",
+          "default": 10,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "serverlessFunction",
+      "label": "Serverless function",
+      "role": "compute",
+      "legacyCategory": "Compute",
+      "icon": "Zap",
+      "params": [
+        {
+          "key": "memoryMb",
+          "label": "Memory",
+          "group": "Compute",
+          "default": 512,
+          "min": 128,
+          "unit": "MB",
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "durationMs",
+          "label": "Duration / invocation",
+          "group": "Compute",
+          "default": 50,
+          "min": 1,
+          "unit": "ms",
+          "headline": true
+        },
+        {
+          "key": "maxConcurrency",
+          "label": "Max concurrency",
+          "group": "Limits",
+          "default": 1000,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "coldStartMs",
+          "label": "Cold start",
+          "group": "Compute",
+          "default": 400,
+          "min": 0,
+          "unit": "ms"
+        },
+        {
+          "key": "idleTimeoutSec",
+          "label": "Keep-warm time",
+          "group": "Compute",
+          "default": 600,
+          "min": 0,
+          "unit": "s",
+          "integer": true
+        }
+      ]
+    },
+    {
+      "id": "relationalDb",
+      "label": "Relational DB",
+      "role": "data",
+      "legacyCategory": "Storage",
+      "icon": "Database",
+      "params": [
+        {
+          "key": "vcpu",
+          "label": "vCPU cores",
+          "group": "Compute",
+          "default": 4,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "ramGb",
+          "label": "RAM",
+          "group": "Memory",
+          "default": 16,
+          "min": 0.5,
+          "unit": "GB",
+          "step": 0.5
+        },
+        {
+          "key": "queryMs",
+          "label": "Query time",
+          "group": "Compute",
+          "default": 5,
+          "min": 0.1,
+          "unit": "ms",
+          "step": 0.1,
+          "headline": true
+        },
+        {
+          "key": "maxConnections",
+          "label": "Max connections",
+          "group": "Limits",
+          "default": 200,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "readReplicas",
+          "label": "Read replicas",
+          "group": "Scaling",
+          "default": 0,
+          "min": 0,
+          "integer": true
+        },
+        {
+          "key": "storageGb",
+          "label": "Storage",
+          "group": "Limits",
+          "default": 100,
+          "min": 1,
+          "unit": "GB",
+          "integer": true
+        }
+      ]
+    },
+    {
+      "id": "documentDb",
+      "label": "Document DB",
+      "role": "data",
+      "legacyCategory": "Storage",
+      "icon": "FileJson",
+      "params": [
+        {
+          "key": "vcpu",
+          "label": "vCPU cores",
+          "group": "Compute",
+          "default": 4,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "ramGb",
+          "label": "RAM",
+          "group": "Memory",
+          "default": 16,
+          "min": 0.5,
+          "unit": "GB",
+          "step": 0.5
+        },
+        {
+          "key": "queryMs",
+          "label": "Query time",
+          "group": "Compute",
+          "default": 4,
+          "min": 0.1,
+          "unit": "ms",
+          "step": 0.1,
+          "headline": true
+        },
+        {
+          "key": "maxConnections",
+          "label": "Max connections",
+          "group": "Limits",
+          "default": 500,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "shards",
+          "label": "Shards",
+          "group": "Scaling",
+          "default": 1,
+          "min": 1,
+          "integer": true
+        }
+      ]
+    },
+    {
+      "id": "keyValueDb",
+      "label": "Key-value DB",
+      "role": "data",
+      "legacyCategory": "Storage",
+      "icon": "KeyRound",
+      "params": [
+        {
+          "key": "readMs",
+          "label": "Read time",
+          "group": "General",
+          "default": 3,
+          "min": 0,
+          "unit": "ms",
+          "step": 0.1,
+          "headline": true
+        },
+        {
+          "key": "writeMs",
+          "label": "Write time",
+          "group": "General",
+          "default": 5,
+          "min": 0,
+          "unit": "ms",
+          "step": 0.1,
+          "headline": true
+        },
+        {
+          "key": "maxOpsPerSecond",
+          "label": "Max throughput",
+          "group": "Limits",
+          "default": 10000,
+          "min": 0,
+          "unit": "ops/s",
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "wideColumnDb",
+      "label": "Wide-column DB",
+      "role": "data",
+      "legacyCategory": "Storage",
+      "icon": "Table2",
+      "params": [
+        {
+          "key": "nodes",
+          "label": "Nodes",
+          "group": "Scaling",
+          "default": 3,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "replicationFactor",
+          "label": "Replication factor",
+          "group": "Scaling",
+          "default": 3,
+          "min": 1,
+          "integer": true
+        },
+        {
+          "key": "readMs",
+          "label": "Read time",
+          "group": "General",
+          "default": 4,
+          "min": 0,
+          "unit": "ms",
+          "step": 0.1,
+          "headline": true
+        },
+        {
+          "key": "writeMs",
+          "label": "Write time",
+          "group": "General",
+          "default": 2,
+          "min": 0,
+          "unit": "ms",
+          "step": 0.1
+        },
+        {
+          "key": "maxOpsPerSecondPerNode",
+          "label": "Max throughput / node",
+          "group": "Limits",
+          "default": 8000,
+          "min": 0,
+          "unit": "ops/s",
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "cache",
+      "label": "Cache",
+      "role": "data",
+      "legacyCategory": "Middleware",
+      "icon": "MemoryStick",
+      "params": [
+        {
+          "key": "memoryGb",
+          "label": "Memory",
+          "group": "Memory",
+          "default": 4,
+          "min": 0.1,
+          "unit": "GB",
+          "step": 0.1,
+          "headline": true
+        },
+        {
+          "key": "hitRatio",
+          "label": "Hit ratio",
+          "group": "General",
+          "default": 0.9,
+          "min": 0,
+          "max": 1,
+          "step": 0.01,
+          "headline": true
+        },
+        {
+          "key": "opMs",
+          "label": "Operation time",
+          "group": "General",
+          "default": 1,
+          "min": 0,
+          "unit": "ms",
+          "step": 0.1
+        },
+        {
+          "key": "maxOpsPerSecond",
+          "label": "Max throughput",
+          "group": "Limits",
+          "default": 50000,
+          "min": 0,
+          "unit": "ops/s",
+          "headline": true
+        },
+        {
+          "key": "ttlSec",
+          "label": "TTL",
+          "group": "General",
+          "default": 300,
+          "min": 0,
+          "unit": "s",
+          "integer": true
+        }
+      ]
+    },
+    {
+      "id": "queue",
+      "label": "Queue",
+      "role": "messaging",
+      "legacyCategory": "Middleware",
+      "icon": "Layers",
+      "params": [
+        {
+          "key": "maxDepth",
+          "label": "Max depth",
+          "group": "Limits",
+          "default": 100000,
+          "min": 0,
+          "unit": "msgs",
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "deliveryMs",
+          "label": "Delivery latency",
+          "group": "General",
+          "default": 10,
+          "min": 0,
+          "unit": "ms",
+          "headline": true
+        },
+        {
+          "key": "maxReceivesPerSecond",
+          "label": "Max receive rate",
+          "group": "Limits",
+          "default": 3000,
+          "min": 0,
+          "unit": "msg/s",
+          "headline": true
+        },
+        {
+          "key": "visibilityTimeoutSec",
+          "label": "Visibility timeout",
+          "group": "General",
+          "default": 30,
+          "min": 0,
+          "unit": "s",
+          "integer": true
+        }
+      ]
+    },
+    {
+      "id": "pubSub",
+      "label": "Pub/sub",
+      "role": "messaging",
+      "legacyCategory": "Middleware",
+      "icon": "Radio",
+      "params": [
+        {
+          "key": "publishMs",
+          "label": "Publish latency",
+          "group": "General",
+          "default": 10,
+          "min": 0,
+          "unit": "ms",
+          "headline": true
+        },
+        {
+          "key": "fanoutDelayMs",
+          "label": "Fan-out delay",
+          "group": "General",
+          "default": 20,
+          "min": 0,
+          "unit": "ms",
+          "headline": true
+        },
+        {
+          "key": "maxPublishPerSecond",
+          "label": "Max publish rate",
+          "group": "Limits",
+          "default": 10000,
+          "min": 0,
+          "unit": "msg/s",
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "eventStream",
+      "label": "Event stream",
+      "role": "messaging",
+      "legacyCategory": "Middleware",
+      "icon": "Activity",
+      "params": [
+        {
+          "key": "partitions",
+          "label": "Partitions",
+          "group": "Scaling",
+          "default": 6,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "maxWritePerSecondPerPartition",
+          "label": "Max write / partition",
+          "group": "Limits",
+          "default": 1000,
+          "min": 0,
+          "unit": "msg/s",
+          "headline": true
+        },
+        {
+          "key": "retentionHours",
+          "label": "Retention",
+          "group": "General",
+          "default": 168,
+          "min": 0,
+          "unit": "h",
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "appendMs",
+          "label": "Append latency",
+          "group": "General",
+          "default": 5,
+          "min": 0,
+          "unit": "ms",
+          "step": 0.1
+        }
+      ]
+    },
+    {
+      "id": "objectStorage",
+      "label": "Object storage",
+      "role": "data",
+      "legacyCategory": "Storage",
+      "icon": "HardDrive",
+      "params": [
+        {
+          "key": "readMs",
+          "label": "Read time",
+          "group": "General",
+          "default": 40,
+          "min": 0,
+          "unit": "ms",
+          "headline": true
+        },
+        {
+          "key": "writeMs",
+          "label": "Write time",
+          "group": "General",
+          "default": 80,
+          "min": 0,
+          "unit": "ms",
+          "headline": true
+        },
+        {
+          "key": "maxRequestsPerSecond",
+          "label": "Max request rate",
+          "group": "Limits",
+          "default": 3500,
+          "min": 0,
+          "unit": "req/s",
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "searchEngine",
+      "label": "Search engine",
+      "role": "data",
+      "legacyCategory": "Storage",
+      "icon": "Search",
+      "params": [
+        {
+          "key": "nodes",
+          "label": "Nodes",
+          "group": "Scaling",
+          "default": 3,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "queryMs",
+          "label": "Query time",
+          "group": "General",
+          "default": 30,
+          "min": 0,
+          "unit": "ms",
+          "headline": true
+        },
+        {
+          "key": "indexMs",
+          "label": "Index time",
+          "group": "General",
+          "default": 15,
+          "min": 0,
+          "unit": "ms"
+        },
+        {
+          "key": "maxQueriesPerSecondPerNode",
+          "label": "Max queries / node",
+          "group": "Limits",
+          "default": 500,
+          "min": 0,
+          "unit": "req/s",
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "analytics",
+      "label": "Analytics",
+      "role": "data",
+      "legacyCategory": "Storage",
+      "icon": "ChartColumn",
+      "params": [
+        {
+          "key": "queryMs",
+          "label": "Query time",
+          "group": "General",
+          "default": 2000,
+          "min": 0,
+          "unit": "ms",
+          "headline": true
+        },
+        {
+          "key": "maxConcurrentQueries",
+          "label": "Max concurrent queries",
+          "group": "Limits",
+          "default": 20,
+          "min": 1,
+          "integer": true,
+          "headline": true
+        },
+        {
+          "key": "ingestPerSecond",
+          "label": "Ingest rate",
+          "group": "Limits",
+          "default": 10000,
+          "min": 0,
+          "unit": "rows/s",
+          "headline": true
+        }
+      ]
+    },
+    {
+      "id": "externalApi",
+      "label": "External API",
+      "role": "external",
+      "legacyCategory": "Middleware",
+      "icon": "Plug",
+      "params": [
+        {
+          "key": "latencyMs",
+          "label": "Latency",
+          "group": "General",
+          "default": 150,
+          "min": 0,
+          "unit": "ms",
+          "headline": true
+        },
+        {
+          "key": "rateLimitPerSecond",
+          "label": "Rate limit",
+          "group": "Limits",
+          "default": 100,
+          "min": 0,
+          "unit": "req/s",
+          "headline": true
+        },
+        {
+          "key": "failureRate",
+          "label": "Failure rate",
+          "group": "General",
+          "default": 0.001,
+          "min": 0,
+          "max": 1,
+          "step": 0.001,
+          "headline": true
+        }
+      ]
+    }
+  ]
+}

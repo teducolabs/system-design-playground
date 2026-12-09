@@ -34,7 +34,7 @@ SystemDesign.Infrastructure # Infrastructure Layer
 - **Minimal API** (không dùng Controllers)
 - **MediatR** - CQRS pattern
 - **Entity Framework Core** - ORM
-- **SQL Server** - Database
+- **PostgreSQL** - Database (nội dung sơ đồ lưu dạng jsonb)
 - **Scalar** - OpenAPI documentation UI
 - **Result Pattern** - Error handling
 
@@ -66,7 +66,7 @@ Sửa connection string trong `appsettings.Development.json`:
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Database=SystemDesignPlayground;Trusted_Connection=True;TrustServerCertificate=True"
+    "DefaultConnection": "Host=localhost;Port=5432;Database=system_design_playground;Username=postgres;Password=CHANGE_ME"
   }
 }
 ```

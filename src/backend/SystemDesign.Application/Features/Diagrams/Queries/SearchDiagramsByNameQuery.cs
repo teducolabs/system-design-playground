@@ -22,8 +22,10 @@ public sealed class SearchDiagramsByNameHandler(IRepository<Diagram> repository)
     {
         try
         {
+            // PostgreSQL so sánh chuỗi phân biệt hoa thường (khác SQL Server), nên hạ cả hai vế về chữ thường
+            var keyword = request.Keyword.ToLower();
             var diagrams = await repository.FindAsync(
-                d => !d.IsDeleted && d.Name.Contains(request.Keyword),
+                d => !d.IsDeleted && d.Name.ToLower().Contains(keyword),
                 cancellationToken
             );
             

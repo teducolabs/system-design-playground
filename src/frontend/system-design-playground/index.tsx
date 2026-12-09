@@ -1,6 +1,14 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { validateCatalog } from './catalog';
+
+if (import.meta.env.DEV) {
+  const catalogErrors = validateCatalog();
+  if (catalogErrors.length > 0) {
+    console.error('[catalog] Dữ liệu catalog không nhất quán:', catalogErrors);
+  }
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

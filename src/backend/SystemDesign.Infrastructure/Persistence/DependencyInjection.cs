@@ -17,16 +17,14 @@ public static class DependencyInjection
 
         services.AddDbContext<ApplicationDbContext>(options =>
         {
-            options.UseSqlServer(
+            options.UseNpgsql(
                 connectionString,
-                sqlOptions =>
+                npgsqlOptions =>
                 {
-                    sqlOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
-                    sqlOptions.EnableRetryOnFailure(
-                        maxRetryCount: 3,
-                        maxRetryDelay: TimeSpan.FromSeconds(5),
-                        errorNumbersToAdd: null);
-                    sqlOptions.CommandTimeout(30);
+                    npgsqlOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
+                    // 3 lần thử lại, chờ tối đa 5 giây, không thêm mã lỗi tuỳ biến
+                    npgsqlOptions.EnableRetryOnFailure(3, TimeSpan.FromSeconds(5), null);
+                    npgsqlOptions.CommandTimeout(30);
                 });
 
             // Thêm interceptors nếu cần

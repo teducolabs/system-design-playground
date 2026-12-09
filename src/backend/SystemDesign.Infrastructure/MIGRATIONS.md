@@ -29,7 +29,7 @@ Connection string được định nghĩa trong [appsettings.Development.json](.
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Database=SystemDesignPlayground;User Id=sa;Password=***REMOVED***;TrustServerCertificate=True;"
+    "DefaultConnection": "Host=localhost;Port=5432;Database=system_design_playground;Username=postgres;Password=CHANGE_ME"
   }
 }
 ```
@@ -56,7 +56,7 @@ Các configs này định nghĩa:
 Diagrams (Projects)
 ├── Id (PK)
 ├── Name, Description
-├── JsonData (nvarchar(max))
+├── JsonData (jsonb)
 ├── Version, CreatedBy, UserId
 └── CreatedAt, UpdatedAt, IsDeleted
 
@@ -65,7 +65,7 @@ Scenarios (Architecture versions)
 ├── DiagramId (FK -> Diagrams)
 ├── ParentScenarioId (Self-reference)
 ├── Name, VersionTag, ChangeLog
-├── ContentJson (nvarchar(max))
+├── ContentJson (jsonb)
 ├── IsSnapshot
 └── CreatedAt, UpdatedAt, IsDeleted
 
@@ -151,6 +151,9 @@ dotnet ef database drop --force
 |-----------|------|-------------|
 | InitialCreate | 2025-12-29 | Tạo tables Diagrams, Scenarios, Runs với basic structure |
 | AddConfigurationsAndIndexes | 2025-12-29 | Thêm configurations, constraints, indexes |
+| AddIdentity | 2026-01-15 | Thêm bảng ASP.NET Core Identity |
+| _(đã xoá)_ | 2026-12 | Ba migration trên là của SQL Server, đã xoá khi chuyển sang PostgreSQL |
+| InitialPostgres | _(tạo trên máy dev)_ | Schema đầy đủ cho PostgreSQL, JSON lưu dạng jsonb - xem Persistence/MIGRATIONS.md |
 
 ## ⚡ Best Practices
 
@@ -215,7 +218,7 @@ dotnet ef migrations add YourMigration
 
 ### Issue: "Cannot connect to database"
 **Solution:** Kiểm tra:
-1. SQL Server đang chạy
+1. PostgreSQL đang chạy
 2. Connection string đúng (Server, User, Password)
 3. User có quyền tạo database
 

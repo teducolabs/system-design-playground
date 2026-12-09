@@ -22,7 +22,7 @@ Connection string được định nghĩa trong `appsettings.json`:
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Database=SystemDesignPlayground;User Id=sa;Password=YourPassword;TrustServerCertificate=True;"
+    "DefaultConnection": "Host=localhost;Port=5432;Database=system_design_playground;Username=postgres;Password=CHANGE_ME"
   }
 }
 ```
@@ -105,12 +105,12 @@ dotnet ef database update --project SystemDesign.Infrastructure --startup-projec
 ## Packages được sử dụng
 
 - `Microsoft.EntityFrameworkCore` (10.0.0) - EF Core framework
-- `Microsoft.EntityFrameworkCore.SqlServer` (10.0.0) - SQL Server provider
+- `Npgsql.EntityFrameworkCore.PostgreSQL` (10.0.0) - PostgreSQL provider
 - `Microsoft.EntityFrameworkCore.Design` (10.0.0) - Design-time tools cho migrations
 
 ## Features
 
-- ✅ SQL Server integration
+- ✅ PostgreSQL integration (jsonb)
 - ✅ Entity configurations với Fluent API
 - ✅ Automatic configuration discovery
 - ✅ Connection resilience (retry on failure)

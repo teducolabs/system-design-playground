@@ -1,3 +1,5 @@
+using SystemDesign.Domain.Enums;
+
 namespace SystemDesign.Domain.Models;
 
 /// <summary>
@@ -41,9 +43,13 @@ public record SimulationProps(
 /// <summary>
 /// Metadata đầy đủ cho node - chứa tất cả thông tin về node
 /// </summary>
+/// <param name="Category">Nhóm cũ (5 nhóm) - vẫn dùng cho phân tích tĩnh, AI và xuất k6</param>
+/// <param name="Kind">Kiểu hành vi dùng cho mô phỏng. Null với sơ đồ tạo trước khi có catalog.</param>
+/// <param name="ComponentId">Id mục trong catalog (ví dụ "aws-rds", "redis")</param>
+/// <param name="Params">Tham số tài nguyên theo schema của Kind (ví dụ vcpu, cpuMsPerRequest, ramGb)</param>
 public record NodeMetadata(
     string Label,
-    string Category, // Changed from NodeCategory enum to string for flexibility
+    string Category,
     NodeSpecs Specs,
     List<string>? Technologies = null,
     string? Provider = null,
@@ -51,7 +57,10 @@ public record NodeMetadata(
     TechnicalProps? Props = null,
     SimulationProps? Simulation = null,
     string? IconName = null,
-    string? Status = null
+    string? Status = null,
+    ComponentKind? Kind = null,
+    string? ComponentId = null,
+    Dictionary<string, double>? Params = null
 );
 
 /// <summary>

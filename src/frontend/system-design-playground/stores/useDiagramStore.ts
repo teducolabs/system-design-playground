@@ -3,6 +3,7 @@ import { devtools } from 'zustand/middleware';
 import type { Edge, Node } from 'reactflow';
 import { NodeSpecs, SimulationProps, SystemEdge, SystemNode } from '@/diagram.schema';
 import type { DiagramContent, NodeModel, EdgeModel } from '@/services/types/diagram.types';
+import { fromNodeModel, toNodeModel } from '@/diagram/nodeFactory';
 
 /**
  * Diagram Store State Interface
@@ -169,26 +170,8 @@ export const useDiagramStore = create<DiagramState>()(
       serializeDiagram: () => {
         const state = get();
         
-        // Convert SystemNode[] to NodeModel[]
-        const nodes: NodeModel[] = state.nodes.map((node) => ({
-          id: node.id,
-          type: node.type,
-          position: { x: node.position.x, y: node.position.y },
-          metadata: {
-            label: node.id, // Default label = node ID
-            category: node.data.category.toString(),
-            specs: {
-              latencyBase: 10.0, // Default values
-              maxThroughput: 1000,
-              reliability: 0.99,
-            },
-            technologies: node.data.technologies,
-            props: node.data.props,
-            simulation: node.data.simulation,
-            iconName: node.data.iconName,
-            status: node.data.status,
-          },
-        }));
+        // Convert SystemNode[] to NodeModel[] - giữ nguyên label, specs, kind, params của từng node
+        const nodes: NodeModel[] = state.nodes.map(toNodeModel);
 
         // Convert SystemEdge[] to EdgeModel[]
         const edges: EdgeModel[] = state.edges.map((edge) => ({
@@ -220,20 +203,8 @@ export const useDiagramStore = create<DiagramState>()(
 
       // Load diagram from DiagramContent format
       loadDiagram: (diagram: DiagramContent) => {
-        // Convert NodeModel[] to SystemNode[]
-        const nodes = diagram.nodes.map((node) => ({
-          id: node.id,
-          type: node.type || 'custom',
-          position: node.position || { x: 0, y: 0 },
-          data: {
-            category: node.metadata.category as any,
-            technologies: node.metadata.technologies,
-            props: node.metadata.props,
-            simulation: node.metadata.simulation,
-            iconName: node.metadata.iconName || 'Server',
-            status: (node.metadata.status as any) || 'idle',
-          },
-        })) as SystemNode[];
+        // Convert NodeModel[] to SystemNode[] - sơ đồ cũ chưa có kind sẽ được suy ra kind và tham số mặc định
+        const nodes = diagram.nodes.map(fromNodeModel);
 
         // Convert EdgeModel[] to SystemEdge[]
         const edges = diagram.edges.map((edge) => ({

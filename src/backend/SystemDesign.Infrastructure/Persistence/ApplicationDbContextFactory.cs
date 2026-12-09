@@ -30,7 +30,7 @@ public class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Applicati
                 "Connection string 'DefaultConnection' not found in appsettings.json or appsettings.Development.json");
         }
 
-        optionsBuilder.UseSqlServer(connectionString);
+        optionsBuilder.UseNpgsql(connectionString);
 
         return new ApplicationDbContext(optionsBuilder.Options);
     }
