@@ -10,8 +10,8 @@
 #      passwordless sudo. No SSH is involved.
 #   2. systemd unit `syslab-api` runs `dotnet SystemDesign.Api.dll` from
 #      APP_DIR/current on 127.0.0.1:5070; nginx proxies the domain to it.
-#   3. Runtime configuration and secrets (connection string, JWT key) live in
-#      /etc/syslab-api.env, rendered from Ansible Vault.
+#   3. Runtime configuration and secrets (PostgreSQL and Redis connection
+#      strings) live in /etc/syslab-api.env, rendered from Ansible Vault.
 #      Nothing secret is stored in GitHub or in this workflow.
 #   4. The app applies EF Core migrations on startup.
 #

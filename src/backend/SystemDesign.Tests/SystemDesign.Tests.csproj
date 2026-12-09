@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SystemDesign.Api\SystemDesign.Api.csproj" />
     <ProjectReference Include="..\SystemDesign.Application\SystemDesign.Application.csproj" />
     <ProjectReference Include="..\SystemDesign.Domain\SystemDesign.Domain.csproj" />
   </ItemGroup>

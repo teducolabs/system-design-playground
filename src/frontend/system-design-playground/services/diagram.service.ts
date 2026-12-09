@@ -1,57 +1,28 @@
-import { getGuestId, newId, readCollection, writeCollection } from './localStore';
+import { fetchAPI } from './api';
+import { getLastOpened, LAST_OPENED_DRAFT, setLastOpened } from './localStore';
 import type { DiagramDto, CreateDiagramDto, UpdateDiagramDto } from './types/diagram.types';
-import type { ScenarioDto } from './types/scenario.types';
-
-const DIAGRAMS = 'diagrams';
-const SCENARIOS = 'scenarios';
-
-const notFound = () => new Error('Diagram not found in this browser');
 
 /**
- * Diagram storage: kept in this browser's localStorage under the guest id (see localStore.ts).
- * Async to keep the same call shape as a remote API.
+ * Diagram API. The server scopes every call to this browser's guest id (X-Guest-Id).
  */
 export const diagramApi = {
-  /** All diagrams of this guest, optionally filtered by name/description */
+  /** This guest's diagrams, optionally filtered by name */
   getAll: async (search?: string): Promise<DiagramDto[]> => {
-    const term = search?.trim().toLowerCase();
-    const all = readCollection<DiagramDto>(DIAGRAMS);
-    return term ? all.filter((d) => d.name.toLowerCase().includes(term) || (d.description ?? '').toLowerCase().includes(term)) : all;
+    const query = search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+    return fetchAPI<DiagramDto[]>(`/api/diagrams${query}`);
   },
 
-  getById: async (id: string): Promise<DiagramDto> => {
-    const found = readCollection<DiagramDto>(DIAGRAMS).find((d) => d.id === id);
-    if (!found) throw notFound();
-    return found;
-  },
+  getById: async (id: string): Promise<DiagramDto> => fetchAPI<DiagramDto>(`/api/diagrams/${encodeURIComponent(id)}`),
 
-  create: async (data: CreateDiagramDto): Promise<DiagramDto> => {
-    const dto: DiagramDto = {
-      id: newId(),
-      name: data.name,
-      description: data.description,
-      jsonData: data.jsonData,
-      version: 1,
-      createdBy: getGuestId(),
-      createdAt: new Date().toISOString(),
-    };
-    writeCollection(DIAGRAMS, [...readCollection<DiagramDto>(DIAGRAMS), dto]);
-    return dto;
-  },
+  create: async (data: CreateDiagramDto): Promise<DiagramDto> =>
+    fetchAPI<DiagramDto>('/api/diagrams', { method: 'POST', body: JSON.stringify(data) }),
 
-  update: async (id: string, data: UpdateDiagramDto): Promise<DiagramDto> => {
-    const all = readCollection<DiagramDto>(DIAGRAMS);
-    const index = all.findIndex((d) => d.id === id);
-    if (index < 0) throw notFound();
-    const updated: DiagramDto = { ...all[index]!, ...data, version: all[index]!.version + 1, updatedAt: new Date().toISOString() };
-    all[index] = updated;
-    writeCollection(DIAGRAMS, all);
-    return updated;
-  },
+  update: async (id: string, data: UpdateDiagramDto): Promise<DiagramDto> =>
+    fetchAPI<DiagramDto>(`/api/diagrams/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
 
-  /** Delete a diagram and its saved versions */
+  /** Delete a diagram (soft delete on the server) */
   delete: async (id: string): Promise<void> => {
-    writeCollection(DIAGRAMS, readCollection<DiagramDto>(DIAGRAMS).filter((d) => d.id !== id));
-    writeCollection(SCENARIOS, readCollection<ScenarioDto>(SCENARIOS).filter((s) => s.diagramId !== id));
+    await fetchAPI<void>(`/api/diagrams/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (getLastOpened() === id) setLastOpened(LAST_OPENED_DRAFT);
   },
 };

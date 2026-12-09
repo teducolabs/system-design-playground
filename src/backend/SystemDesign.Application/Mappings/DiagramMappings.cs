@@ -17,10 +17,8 @@ public static class DiagramMappings
             Description = diagram.Description,
             JsonData = diagram.JsonData,
             Version = diagram.Version,
-            CreatedBy = diagram.CreatedBy,
             CreatedAt = diagram.CreatedAt,
-            UpdatedAt = diagram.UpdatedAt,
-            OwnerId = diagram.OwnerId
+            UpdatedAt = diagram.UpdatedAt
         };
     }
 

@@ -35,7 +35,7 @@ latency, errors, crashes and auto-restarts.
 | Layer | Stack |
 |---|---|
 | Frontend | React 19, TypeScript, Vite 6, React Flow 11, Zustand 5, Recharts 3, Tailwind (CDN), Vitest |
-| Backend | .NET 10 Minimal API, Clean Architecture, MediatR, EF Core 10 + Npgsql, ASP.NET Identity + JWT, xUnit |
+| Backend | .NET 10 Minimal API, Clean Architecture, MediatR, EF Core 10 + Npgsql, Redis (rate limiting), xUnit |
 | Database | PostgreSQL (diagram content stored as `jsonb`) |
 | CI/CD | GitHub Actions, self-hosted runner on the production server, Ansible-managed nginx + systemd |
 
@@ -46,19 +46,19 @@ src/
   frontend/system-design-playground/   React app (editor, simulation engine, templates)
   backend/                             .NET solution (Api, Application, Domain, Infrastructure, Tests)
   shared/catalog/                      Component kinds + catalog JSON shared by frontend and backend
-docs/                                  Architecture, API, data format, auth, k6 export
+docs/                                  Architecture, API, data format, guest access, k6 export
 .github/workflows/                     CI and deploy pipelines
 ```
 
 ## Getting started
 
-Prerequisites: **Node.js 20+**, **.NET 10 SDK**, **PostgreSQL 15+**.
+Prerequisites: **Node.js 20+**, **.NET 10 SDK**, **PostgreSQL 15+**, **Redis 6+** in production only (locally, rate-limit counters stay in memory).
 
 ### 1. Backend
 
 ```bash
 cd src/backend/SystemDesign.Api
-cp appsettings.Development.example.json appsettings.Development.json   # gitignored; fill in DB + JWT key
+cp appsettings.Development.example.json appsettings.Development.json   # gitignored; fill in the DB connection
 dotnet run --launch-profile https
 ```
 
@@ -76,7 +76,7 @@ npm run dev          # http://localhost:3000
 The API base URL comes from `VITE_API_BASE_URL` (`.env.development` points at `http://localhost:5209`).
 `VITE_PUBLIC_SITE_URL` is the site's own public origin, used for canonical and Open Graph URLs
 (`http://localhost:3000` in development, `https://syslab.tedu.com.vn` in production).
-All pages require signing in. There is no sign-up endpoint and no seeded account, so users have to be created directly in the database (ASP.NET Identity tables).
+There is no sign-in. The home page is public; opening the playground gives the browser an anonymous guest id (in `localStorage`) that owns its projects on the server.
 
 ### 3. Tests
 
@@ -116,7 +116,7 @@ cd src/frontend/system-design-playground && npm test && npx tsc --noEmit
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | First production deploy: DNS, Ansible, workflows, verification |
 | [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | REST endpoints and payloads |
 | [docs/DATA_STRUCTURE.md](docs/DATA_STRUCTURE.md) | Database tables and the schema v2 diagram format |
-| [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) | JWT auth, roles and ownership rules |
+| [docs/GUEST_ACCESS.md](docs/GUEST_ACCESS.md) | Anonymous guest ids, ownership, rate limits, privacy |
 | [docs/K6_EXPORT_FEATURE.md](docs/K6_EXPORT_FEATURE.md) | Mapping from diagram to k6 script |
 | [src/backend/README.md](src/backend/README.md) | Backend projects, configuration, local setup |
 | [src/frontend/system-design-playground/README.md](src/frontend/system-design-playground/README.md) | Frontend folder guide |

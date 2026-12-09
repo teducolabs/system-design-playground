@@ -4,7 +4,7 @@
 
 | Table | Main columns | Notes |
 |---|---|---|
-| `Diagrams` | `Id`, `Name`, `Description`, `JsonData` (**jsonb**), `Version`, `OwnerId`, `CreatedBy`, `CreatedAt`, `UpdatedAt`, `IsDeleted` | The working diagram. `Version` increments on every Save. |
+| `Diagrams` | `Id`, `Name`, `Description`, `JsonData` (**jsonb**), `Version`, `OwnerId` (anonymous guest id), `CreatedAt`, `UpdatedAt`, `IsDeleted` | The working diagram. `Version` increments on every Save. |
 | `Scenarios` | `Id`, `DiagramId` (FK), `ParentScenarioId`, `Name`, `VersionTag`, `ChangeLog`, `ContentJson` (**jsonb**), `IsSnapshot`, `CreatedAt` | Snapshot versions ("Save version"). Used for restoring and comparing. |
 
 The `Runs` table was removed: the simulation runs in the browser, so run results are no longer stored on the server.

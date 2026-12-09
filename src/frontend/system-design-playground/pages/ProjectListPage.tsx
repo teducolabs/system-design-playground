@@ -112,7 +112,7 @@ export const ProjectListPage: React.FC = () => {
         <div className="flex items-end justify-between gap-4 mb-6">
           <div>
             <h1 className="text-[24px] font-bold text-ink tracking-tight">Projects</h1>
-            <p className="text-[13px] text-muted mt-0.5">Your architecture diagrams, saved in this browser.</p>
+            <p className="text-[13px] text-muted mt-0.5">Your architecture diagrams, linked to this browser.</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="relative">
@@ -152,7 +152,7 @@ export const ProjectListPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <button
                 type="button"
-                onClick={() => navigate('/editor')}
+                onClick={() => navigate('/editor?draft=1')}
                 className="border border-dashed border-gray-300 rounded-2xl p-4 flex flex-col items-center justify-center gap-2 text-muted hover:text-primary hover:border-primary hover:bg-blue-50/40 transition-colors min-h-[150px]"
               >
                 <FileEdit className="w-5 h-5" />

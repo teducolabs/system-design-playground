@@ -30,9 +30,6 @@ public sealed class DiagramConfiguration : IEntityTypeConfiguration<Diagram>
             .IsRequired()
             .HasDefaultValue(1);
 
-        builder.Property(d => d.CreatedBy)
-            .HasMaxLength(100);
-
         builder.Property(d => d.CreatedAt)
             .IsRequired()
             .HasDefaultValueSql("now()");
@@ -43,7 +40,12 @@ public sealed class DiagramConfiguration : IEntityTypeConfiguration<Diagram>
             .IsRequired()
             .HasDefaultValue(false);
 
-        // Indexes for soft delete and search
+        builder.Property(d => d.OwnerId)
+            .IsRequired()
+            .HasMaxLength(64);
+
+        // Indexes for soft delete, the owner's list and search
+        builder.HasIndex(d => new { d.OwnerId, d.IsDeleted });
         builder.HasIndex(d => d.IsDeleted);
         builder.HasIndex(d => d.CreatedAt);
     }

@@ -5,7 +5,8 @@
 | Frontend | `https://syslab.tedu.com.vn`: Ansible app `syslab-web`, static, `/var/www/syslab-web/current` |
 | API | `https://api-syslab.tedu.com.vn`: Ansible app `syslab-api`, systemd `syslab-api`, port 5070, env `/etc/syslab-api.env` |
 | Database | PostgreSQL `syslab`, user `syslab` (the API applies EF Core migrations on startup) |
-| Secrets | `vault_syslab_db_password`, `vault_syslab_jwt_secret_key` in `server-infrastructure-iac/group_vars/vault.yml` |
+| Redis | Existing server Redis; the API uses keys under `syslab:rl:` (rate-limit counters, all expiring) |
+| Secrets | `vault_syslab_db_password` and the Redis password in `server-infrastructure-iac/group_vars/vault.yml` |
 | Workflows | `.github/workflows/deploy-syslab-api.yml`, `deploy-syslab-web.yml` (self-hosted runner `tedu-prod`) |
 
 Infrastructure lives in the separate Ansible repository `server-infrastructure-iac` (`group_vars/production.yml`,
@@ -31,10 +32,10 @@ apps `syslab-api` and `syslab-web`, database `syslab`).
    ansible-playbook playbooks/deploy-apps.yml --check --diff -e '{"target_apps":["syslab-api","syslab-web"]}'
    ansible-playbook playbooks/deploy-apps.yml -e '{"target_apps":["syslab-api","syslab-web"]}'
    ```
-5. **Verify:** run `curl https://api-syslab.tedu.com.vn/health`, then open `https://syslab.tedu.com.vn`. There is
-   no sign-up and no seeded account, so create the first user directly in the database (ASP.NET Identity tables),
-   then sign in, create a project and save it. Confirm in DevTools that there are no CORS errors. Check the link
-   preview with an Open Graph debugger.
+5. **Verify:** run `curl https://api-syslab.tedu.com.vn/health`, then open `https://syslab.tedu.com.vn`, open the
+   playground, save a project and reload. Confirm in DevTools that requests carry `X-Guest-Id` and there are no CORS
+   errors, and in the API log that there is no "Rate limiter unavailable (Redis)" warning. Check the link preview
+   with an Open Graph debugger.
 
 From then on, every push to `master` that touches the frontend or backend deploys automatically.
 
@@ -44,5 +45,10 @@ From then on, every push to `master` that touches the frontend or backend deploy
   Override it with `Cors__AllowedOrigins`.
 - **API URL in the frontend build:** `VITE_API_BASE_URL` in `.env.production` or the repository variable.
 - **Canonical / Open Graph URLs:** `VITE_PUBLIC_SITE_URL` in `.env.production` or the repository variable.
-- **Not applicable:** the app has no OAuth providers, auth callback URLs, cookies (JWT bearer in `localStorage`),
-  outgoing email or webhooks.
+- **Redis:** `ConnectionStrings__Redis` in `/etc/syslab-api.env`, e.g.
+  `127.0.0.1:6379,password=<vault>,defaultDatabase=2`. Limits: `RateLimiting__…` environment variables
+  (see [GUEST_ACCESS.md](GUEST_ACCESS.md)).
+- **Client IP:** nginx must forward the real visitor IP (`real_ip` from Cloudflare + `X-Forwarded-For`), or the
+  per-IP rate limits apply to all visitors together.
+- **Not applicable:** the app has no accounts, OAuth providers, auth callback URLs, cookies, JWT keys, outgoing
+  email or webhooks.

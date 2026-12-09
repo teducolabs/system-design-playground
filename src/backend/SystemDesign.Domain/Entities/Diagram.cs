@@ -3,20 +3,10 @@ namespace SystemDesign.Domain.Entities;
 /// <summary>
 /// Entity representing a diagram (project) in the system
 /// </summary>
-public sealed class Diagram : BaseEntity, IOwnable
+public sealed class Diagram : BaseEntity
 {
     public required string Name { get; set; }
     public string? Description { get; set; }
-
-    /// <summary>
-    /// User ID of the creator or owner
-    /// </summary>
-    public Guid? UserId { get; set; }
-
-    /// <summary>
-    /// Creator or owner of the diagram
-    /// </summary>
-    public string? CreatedBy { get; set; }
 
     // Stores the diagram JSON from React Flow
     public required string JsonData { get; set; }
@@ -29,5 +19,9 @@ public sealed class Diagram : BaseEntity, IOwnable
     /// </summary>
     public ICollection<Scenario> Scenarios { get; set; } = new List<Scenario>();
 
+    /// <summary>
+    /// Anonymous guest id of the browser that created the diagram ("guest-&lt;uuid&gt;", kept in its localStorage).
+    /// Not personal data; only that browser can read or change the diagram.
+    /// </summary>
     public required string OwnerId { get; set; }
 }

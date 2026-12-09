@@ -1,11 +1,9 @@
-using System.Text;
 using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.HttpOverrides;
 using SystemDesign.Api.Endpoints;
-using SystemDesign.Api.Middleware;
+using SystemDesign.Api.Guests;
+using SystemDesign.Api.RateLimiting;
 using SystemDesign.Application;
-using SystemDesign.Infrastructure;
 using SystemDesign.Infrastructure.Persistence;
 using Scalar.AspNetCore;
 using Microsoft.EntityFrameworkCore;
@@ -14,91 +12,22 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure();
 builder.Services.AddPersistence(builder.Configuration);
 
-// Configure JWT authentication
-var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var secretKey = jwtSettings["SecretKey"] 
-    ?? throw new InvalidOperationException("JWT SecretKey is not configured");
-if (!builder.Environment.IsDevelopment() && (secretKey.StartsWith('[') || secretKey.Length < 32))
-    throw new InvalidOperationException("JwtSettings:SecretKey must be set to a real key (>= 32 chars) outside Development");
-var issuer = jwtSettings["Issuer"]
-    ?? throw new InvalidOperationException("JWT Issuer is not configured");
-var audience = jwtSettings["Audience"] 
-    ?? throw new InvalidOperationException("JWT Audience is not configured");
+// Requests carry at most one diagram (JSON content is capped at 512 KB by the validator)
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
 
-builder.Services.AddAuthentication(options =>
+// nginx on the same host proxies to Kestrel: take the client IP from X-Forwarded-For (trusted from loopback only,
+// the default KnownProxies), so rate limits apply per real client and not to nginx itself
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        ValidIssuer = issuer,
-        ValidAudience = audience,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
-        ClockSkew = TimeSpan.Zero // No clock skew tolerance for expired tokens
-    };
-
-    // Custom response for JWT validation errors
-    options.Events = new JwtBearerEvents
-    {
-        OnAuthenticationFailed = context =>
-        {
-            if (context.Exception is SecurityTokenExpiredException)
-            {
-                context.Response.Headers.Append("Token-Expired", "true");
-            }
-            return Task.CompletedTask;
-        },
-        OnChallenge = context =>
-        {
-            // Skip default behavior so the middleware handles it
-            context.HandleResponse();
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.ContentType = "application/json";
-            
-            var result = System.Text.Json.JsonSerializer.Serialize(new
-            {
-                StatusCode = 401,
-                Message = context.ErrorDescription ?? "Unauthorized access. Token is missing or invalid.",
-                Timestamp = DateTime.UtcNow
-            });
-            
-            return context.Response.WriteAsync(result);
-        }
-    };
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
 });
 
-// Configure authorization policies
-builder.Services.AddAuthorization(options =>
-{
-    // Policy that checks whether the user is the Owner of the resource
-    options.AddPolicy("OwnerOnly", policy => 
-        policy.Requirements.Add(new SystemDesign.Api.Auth.Requirements.OwnerRequirement()));
-    
-    // Policy for Admin role
-    options.AddPolicy("AdminOnly", policy => 
-        policy.RequireRole("Admin"));
-    
-    // Policy for authenticated users
-    options.AddPolicy("AuthenticatedUser", policy => 
-        policy.RequireAuthenticatedUser());
-});
-
-// Register Authorization Handlers
-builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, 
-    SystemDesign.Api.Auth.Handlers.OwnerAuthorizationHandler>();
-
-// Register JWT Token Service
-builder.Services.AddSingleton<SystemDesign.Api.Auth.JwtTokenService>();
+// Rate limiting per IP and per guest id: Redis in Production (ConnectionStrings:Redis, required there),
+// in-memory counters locally when no Redis connection string is set
+builder.Services.AddGuestRateLimiting(builder.Configuration, builder.Environment);
 
 // Configure JSON serialization for enums
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -121,9 +50,9 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy =>
     {
         policy.WithOrigins(corsOrigins)
-              .AllowAnyMethod()
-              .AllowAnyHeader()
-              .AllowCredentials();
+              .WithMethods("GET", "POST", "PUT", "DELETE")
+              .WithHeaders("Content-Type", GuestId.HeaderName)
+              .WithExposedHeaders("Retry-After");
     });
 });
 
@@ -147,6 +76,15 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Configure the HTTP request pipeline.
+app.UseForwardedHeaders();
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    await next();
+});
+
 app.UseCors(); // Enable CORS for all environments
 
 if (app.Environment.IsDevelopment())
@@ -160,22 +98,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-// Middleware that handles 401 Unauthorized responses
-app.UseUnauthorizedResponse();
-
-// Authentication & Authorization - order matters!
-app.UseAuthentication();
-app.UseAuthorization();
-
 // Liveness probe for deploys and monitoring
 app.MapGet("/health", () => Results.Ok(new { Status = "Healthy" }))
-    .AllowAnonymous()
     .ExcludeFromDescription();
 
-// Map all endpoints
-app.MapAuthEndpoints();
-app.MapResourceAuthEndpoints();
+// Map all endpoints. There are no accounts: each request identifies an anonymous guest with X-Guest-Id,
+// and every endpoint is rate limited per IP and per guest (Redis).
 app.MapDiagramEndpoints();
 app.MapScenarioEndpoints();
 
-app.Run();
+app.Run();

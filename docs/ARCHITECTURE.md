@@ -19,7 +19,7 @@ p50/p95/p99, errors, crashes, and auto-restarts. It includes load scenarios, fau
 | `stores/` | `useDiagramStore` (diagram), `useLiveSimStore` (simulation, injected faults, templates), `useDocumentStore` (which diagram is open, saving, drafts) |
 | `components/editor/` | Light-themed editor: canvas, node cards, request/response edges, library, properties panel, control bar, charts, dialogs |
 | `templates/` | 9 sample architectures with incident scenarios and lessons |
-| `pages/` | Editor (full screen), Projects, Compare, Settings, Login |
+| `pages/` | Landing (public home), Editor (full screen), Projects, Compare, Settings |
 
 ### Editor
 
@@ -38,10 +38,10 @@ p50/p95/p99, errors, crashes, and auto-restarts. It includes load scenarios, fau
 
 ## Backend (`src/backend`)
 
-Clean Architecture, .NET 10, Minimal API, MediatR, EF Core + PostgreSQL (diagram content stored as `jsonb`), ASP.NET Identity + JWT.
+Clean Architecture, .NET 10, Minimal API, MediatR, EF Core + PostgreSQL (diagram content stored as `jsonb`), Redis rate limiting. No accounts: data is owned by an anonymous guest id (see [GUEST_ACCESS.md](GUEST_ACCESS.md)).
 
 ```
-SystemDesign.Api            Endpoints: auth, diagrams, scenarios
+SystemDesign.Api            Endpoints: diagrams, scenarios; guest id, Redis rate limiting
 SystemDesign.Application    Commands/Queries (MediatR), DTO, DiagramContentValidator
 SystemDesign.Domain         Entities (Diagram, Scenario, ApplicationUser), ComponentKind, DiagramContent (schema v2)
 SystemDesign.Infrastructure DbContext, jsonb configuration, repository

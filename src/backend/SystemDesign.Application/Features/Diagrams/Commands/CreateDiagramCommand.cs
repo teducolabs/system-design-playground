@@ -8,39 +8,37 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Diagrams.Commands;
 
 /// <summary>
-/// Command to create a new diagram
+/// Command to create a new diagram for a guest
 /// </summary>
 public sealed record CreateDiagramCommand(
+    string OwnerId,
     string Name,
     string? Description,
-    string JsonData,
-    string? CreatedBy
+    string JsonData
 ) : IRequest<Result<DiagramDto>>;
 
-/// <summary>
-/// Handler for CreateDiagramCommand - uses a primary constructor
-/// </summary>
-public sealed class CreateDiagramHandler(IRepository<Diagram> repository) 
+public sealed class CreateDiagramHandler(IRepository<Diagram> repository)
     : IRequestHandler<CreateDiagramCommand, Result<DiagramDto>>
 {
     public async Task<Result<DiagramDto>> Handle(CreateDiagramCommand request, CancellationToken cancellationToken)
     {
+        if (TextLimits.Check(("Name", request.Name, TextLimits.Name, true), ("Description", request.Description, TextLimits.Description, false)) is { } tooLong)
+            return Result<DiagramDto>.Failure(tooLong);
         if (DiagramContentValidator.Validate(request.JsonData) is { } invalid)
             return Result<DiagramDto>.Failure(invalid);
 
-        // OwnerId is a NOT NULL column and the "my diagrams" filter key; the endpoint passes the userId from the JWT into CreatedBy
-        if (string.IsNullOrWhiteSpace(request.CreatedBy))
-            return Result<DiagramDto>.Failure("Missing diagram creator information");
-
         try
         {
+            var count = await repository.CountAsync(d => d.OwnerId == request.OwnerId && !d.IsDeleted, cancellationToken);
+            if (count >= GuestQuotas.MaxDiagramsPerOwner)
+                return Result<DiagramDto>.Failure($"You can keep at most {GuestQuotas.MaxDiagramsPerOwner} projects. Delete some to create new ones.");
+
             var diagram = new Diagram
             {
+                OwnerId = request.OwnerId,
                 Name = request.Name,
                 Description = request.Description,
-                JsonData = request.JsonData,
-                CreatedBy = request.CreatedBy,
-                OwnerId = request.CreatedBy
+                JsonData = request.JsonData
             };
 
             var created = await repository.AddAsync(diagram, cancellationToken);

@@ -1,6 +1,7 @@
-using Microsoft.AspNetCore.Authorization;
 using MediatR;
-using SystemDesign.Api.Extensions;
+using SystemDesign.Api.Guests;
+using SystemDesign.Api.RateLimiting;
+using SystemDesign.Application.Common;
 using SystemDesign.Application.DTOs;
 using SystemDesign.Application.Features.Diagrams.Commands;
 using SystemDesign.Application.Features.Diagrams.Queries;
@@ -8,7 +9,8 @@ using SystemDesign.Application.Features.Diagrams.Queries;
 namespace SystemDesign.Api.Endpoints;
 
 /// <summary>
-/// Extension methods to map Diagram endpoints
+/// Diagram endpoints. No accounts: every request carries the anonymous guest id (X-Guest-Id) and only
+/// sees that guest's diagrams. Another guest's diagram answers 404, like a missing one.
 /// </summary>
 public static class DiagramEndpoints
 {
@@ -18,162 +20,71 @@ public static class DiagramEndpoints
             .WithTags("Diagrams");
 
         // POST /api/diagrams - Create a new diagram
-        group.MapPost("/", [Authorize] async (CreateDiagramDto dto, HttpContext context, IMediator mediator, CancellationToken ct) =>
+        group.MapPost("/", async (CreateDiagramDto dto, HttpContext http, IMediator mediator, CancellationToken ct) =>
         {
-            // Get userId from JWT claims
-            var userId = context.User.GetUserId();
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Results.Unauthorized();
-            }
-
-            var command = new CreateDiagramCommand(dto.Name, dto.Description, dto.JsonData, userId);
-            var result = await mediator.Send(command, ct);
+            var result = await mediator.Send(new CreateDiagramCommand(GuestId.Get(http), dto.Name, dto.Description, dto.JsonData), ct);
             return result.IsSuccess
                 ? Results.Created($"/api/diagrams/{result.Value!.Id}", result.Value)
                 : Results.BadRequest(new { error = result.Error });
         })
         .WithName("CreateDiagram")
-        .WithSummary("Create a new diagram")
-        .RequireAuthorization();
+        .WithSummary("Create a new diagram for the guest")
+        .RateLimited(RateLimitPolicies.Create)
+        .RequireGuest();
 
-        // GET /api/diagrams - Get the logged-in user's diagrams (with optional search)
-        group.MapGet("/", [Authorize] async (string? search, HttpContext context, IMediator mediator, CancellationToken ct) =>
+        // GET /api/diagrams - The guest's diagrams (with optional search by name)
+        group.MapGet("/", async (string? search, HttpContext http, IMediator mediator, CancellationToken ct) =>
         {
-            // Get userId from JWT claims
-            var userId = context.User.GetUserId();
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Results.Unauthorized();
-            }
-
-            // Always filter by the logged-in user's userId
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                var query = new SearchDiagramsByNameQuery(search);
-                var result = await mediator.Send(query, ct);
-
-                // Filter results by ownerId
-                if (result.IsSuccess && result.Value != null)
-                {
-                    var filteredDiagrams = result.Value.Where(d => d.OwnerId == userId).ToList();
-                    return Results.Ok(filteredDiagrams);
-                }
-
-                return result.IsSuccess
-                    ? Results.Ok(result.Value)
-                    : Results.BadRequest(new { error = result.Error });
-            }
-            else
-            {
-                var query = new GetDiagramsByUserQuery(userId);
-                var result = await mediator.Send(query, ct);
-                return result.IsSuccess
-                    ? Results.Ok(result.Value)
-                    : Results.BadRequest(new { error = result.Error });
-            }
+            var result = await mediator.Send(new GetDiagramsByOwnerQuery(GuestId.Get(http), search), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.BadRequest(new { error = result.Error });
         })
-        .WithName("GetAllDiagrams")
-        .WithSummary("Get the logged-in user's diagrams (with optional search by name)")
-        .RequireAuthorization();
+        .WithName("GetDiagrams")
+        .WithSummary("Get the guest's diagrams (with optional search by name)")
+        .RateLimited(RateLimitPolicies.Read)
+        .RequireGuest();
 
-        // GET /api/diagrams/{id} - Get diagram by ID (checks ownership)
-        group.MapGet("/{id:guid}", [Authorize] async (Guid id, HttpContext context, IMediator mediator, CancellationToken ct) =>
+        // GET /api/diagrams/{id}
+        group.MapGet("/{id:guid}", async (Guid id, HttpContext http, IMediator mediator, CancellationToken ct) =>
         {
-            var userId = context.User.GetUserId();
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Results.Unauthorized();
-            }
-
-            var query = new GetDiagramByIdQuery(id);
-            var result = await mediator.Send(query, ct);
-
-            if (!result.IsSuccess)
-            {
-                return Results.NotFound(new { error = result.Error });
-            }
-
-            // Check ownership
-            if (result.Value?.OwnerId != userId)
-            {
-                return Results.Forbid();
-            }
-
-            return Results.Ok(result.Value);
-        })
-        .WithName("GetDiagramById")
-        .WithSummary("Get diagram by ID (owner only)")
-        .RequireAuthorization();
-
-        // PUT /api/diagrams/{id} - Update diagram (checks ownership)
-        group.MapPut("/{id:guid}", [Authorize] async (Guid id, UpdateDiagramDto dto, HttpContext context, IMediator mediator, CancellationToken ct) =>
-        {
-            var userId = context.User.GetUserId();
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Results.Unauthorized();
-            }
-
-            // Check ownership before updating
-            var getQuery = new GetDiagramByIdQuery(id);
-            var getResult = await mediator.Send(getQuery, ct);
-
-            if (!getResult.IsSuccess)
-            {
-                return Results.NotFound(new { error = getResult.Error });
-            }
-
-            if (getResult.Value?.OwnerId != userId)
-            {
-                return Results.Forbid();
-            }
-
-            // Perform the update
-            var command = new UpdateDiagramCommand(id, dto.Name, dto.Description, dto.JsonData);
-            var result = await mediator.Send(command, ct);
+            var result = await mediator.Send(new GetDiagramByIdQuery(GuestId.Get(http), id), ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.NotFound(new { error = result.Error });
         })
-        .WithName("UpdateDiagram")
-        .WithSummary("Update diagram (owner only)")
-        .RequireAuthorization();
+        .WithName("GetDiagramById")
+        .WithSummary("Get one of the guest's diagrams")
+        .RateLimited(RateLimitPolicies.Read)
+        .RequireGuest();
 
-        // DELETE /api/diagrams/{id} - Delete diagram (soft delete, checks ownership)
-        group.MapDelete("/{id:guid}", [Authorize] async (Guid id, HttpContext context, IMediator mediator, CancellationToken ct) =>
+        // PUT /api/diagrams/{id}
+        group.MapPut("/{id:guid}", async (Guid id, UpdateDiagramDto dto, HttpContext http, IMediator mediator, CancellationToken ct) =>
         {
-            var userId = context.User.GetUserId();
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Results.Unauthorized();
-            }
+            var result = await mediator.Send(new UpdateDiagramCommand(GuestId.Get(http), id, dto.Name, dto.Description, dto.JsonData), ct);
+            return ToResult(result.IsSuccess, result.Error, () => Results.Ok(result.Value));
+        })
+        .WithName("UpdateDiagram")
+        .WithSummary("Update one of the guest's diagrams")
+        .RateLimited(RateLimitPolicies.Write)
+        .RequireGuest();
 
-            // Check ownership before deleting
-            var getQuery = new GetDiagramByIdQuery(id);
-            var getResult = await mediator.Send(getQuery, ct);
-
-            if (!getResult.IsSuccess)
-            {
-                return Results.NotFound(new { error = getResult.Error });
-            }
-
-            if (getResult.Value?.OwnerId != userId)
-            {
-                return Results.Forbid();
-            }
-
-            // Perform the delete
-            var command = new DeleteDiagramCommand(id);
-            var result = await mediator.Send(command, ct);
-            return result.IsSuccess
-                ? Results.NoContent()
-                : Results.NotFound(new { error = result.Error });
+        // DELETE /api/diagrams/{id} (soft delete)
+        group.MapDelete("/{id:guid}", async (Guid id, HttpContext http, IMediator mediator, CancellationToken ct) =>
+        {
+            var result = await mediator.Send(new DeleteDiagramCommand(GuestId.Get(http), id), ct);
+            return ToResult(result.IsSuccess, result.Error, Results.NoContent);
         })
         .WithName("DeleteDiagram")
-        .WithSummary("Delete diagram (soft delete, owner only)")
-        .RequireAuthorization();
+        .WithSummary("Delete one of the guest's diagrams (soft delete)")
+        .RateLimited(RateLimitPolicies.Write)
+        .RequireGuest();
 
         return app;
     }
+
+    private static IResult ToResult(bool success, string? error, Func<IResult> ok) =>
+        success ? ok()
+        : error == OwnedDiagrams.NotFound ? Results.NotFound(new { error })
+        : Results.BadRequest(new { error });
 }

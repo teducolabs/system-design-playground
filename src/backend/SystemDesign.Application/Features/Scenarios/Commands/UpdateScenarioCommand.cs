@@ -8,30 +8,31 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Scenarios.Commands;
 
 /// <summary>
-/// Command to update a scenario
+/// Command to update a version of a diagram owned by the guest
 /// </summary>
 public sealed record UpdateScenarioCommand(
+    string OwnerId,
     Guid Id,
     string Name,
     string ContentJson,
     string ChangeLog = ""
 ) : IRequest<Result<ScenarioDto>>;
 
-/// <summary>
-/// Handler for UpdateScenarioCommand
-/// </summary>
-public sealed class UpdateScenarioHandler(IRepository<Scenario> repository) 
+public sealed class UpdateScenarioHandler(IRepository<Scenario> repository, IRepository<Diagram> diagramRepository)
     : IRequestHandler<UpdateScenarioCommand, Result<ScenarioDto>>
 {
     public async Task<Result<ScenarioDto>> Handle(UpdateScenarioCommand request, CancellationToken cancellationToken)
     {
+        if (TextLimits.Check(("Name", request.Name, TextLimits.Name, true), ("ChangeLog", request.ChangeLog, TextLimits.ChangeLog, false)) is { } tooLong)
+            return Result<ScenarioDto>.Failure(tooLong);
         if (DiagramContentValidator.Validate(request.ContentJson) is { } invalid)
             return Result<ScenarioDto>.Failure(invalid);
 
         try
         {
             var scenario = await repository.GetByIdAsync(request.Id, cancellationToken);
-            if (scenario == null || scenario.IsDeleted)
+            if (scenario is null || scenario.IsDeleted
+                || await OwnedDiagrams.FindAsync(diagramRepository, scenario.DiagramId, request.OwnerId, cancellationToken) is null)
                 return Result<ScenarioDto>.Failure("Scenario not found");
 
             scenario.Name = request.Name;

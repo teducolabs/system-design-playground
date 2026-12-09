@@ -6,26 +6,21 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Diagrams.Commands;
 
 /// <summary>
-/// Command to delete a diagram (soft delete)
+/// Command to soft-delete a diagram owned by the guest
 /// </summary>
-public sealed record DeleteDiagramCommand(Guid Id) : IRequest<Result>;
+public sealed record DeleteDiagramCommand(string OwnerId, Guid Id) : IRequest<Result>;
 
-/// <summary>
-/// Handler for DeleteDiagramCommand
-/// </summary>
-public sealed class DeleteDiagramHandler(IRepository<Diagram> repository) 
+public sealed class DeleteDiagramHandler(IRepository<Diagram> repository)
     : IRequestHandler<DeleteDiagramCommand, Result>
 {
     public async Task<Result> Handle(DeleteDiagramCommand request, CancellationToken cancellationToken)
     {
         try
         {
-            var diagram = await repository.GetByIdAsync(request.Id, cancellationToken);
-            
-            if (diagram == null || diagram.IsDeleted)
-                return Result.Failure("Diagram not found");
+            var diagram = await OwnedDiagrams.FindAsync(repository, request.Id, request.OwnerId, cancellationToken);
+            if (diagram is null)
+                return Result.Failure(OwnedDiagrams.NotFound);
 
-            // Soft delete
             diagram.IsDeleted = true;
             diagram.UpdatedAt = DateTime.UtcNow;
 

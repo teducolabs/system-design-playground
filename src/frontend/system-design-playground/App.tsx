@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AppHeader } from './components/AppHeader';
 import { ToastContainer } from './components/Toast';
+import { ConsentBanner } from './components/ConsentBanner';
 import { LandingPage } from './pages/LandingPage';
 import { ProjectListPage } from './pages/ProjectListPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -16,7 +17,7 @@ const PageShell: React.FC = () => (
   </div>
 );
 
-/** No sign-in: every page is public; projects are stored in this browser under a guest id */
+/** No sign-in: every page is public; projects are owned by an anonymous guest id (kept with the visitor's consent) */
 const App: React.FC = () => (
   <BrowserRouter>
     <Routes>
@@ -30,6 +31,7 @@ const App: React.FC = () => (
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    <ConsentBanner />
     <ToastContainer />
   </BrowserRouter>
 );

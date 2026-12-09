@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client';
 import 'reactflow/dist/style.css';
 import App from './App';
 import { validateCatalog } from './catalog';
+import { cleanupLegacyStorage } from './services/localStore';
+
+cleanupLegacyStorage();
 
 if (import.meta.env.DEV) {
   const catalogErrors = validateCatalog();
@@ -21,4 +24,4 @@ root.render(
   <React.StrictMode>
     <App />
   </React.StrictMode>
-);
+);

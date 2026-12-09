@@ -8,32 +8,31 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Diagrams.Commands;
 
 /// <summary>
-/// Command to update a diagram
+/// Command to update a diagram owned by the guest
 /// </summary>
 public sealed record UpdateDiagramCommand(
+    string OwnerId,
     Guid Id,
     string Name,
     string? Description,
     string JsonData
 ) : IRequest<Result<DiagramDto>>;
 
-/// <summary>
-/// Handler for UpdateDiagramCommand
-/// </summary>
-public sealed class UpdateDiagramHandler(IRepository<Diagram> repository) 
+public sealed class UpdateDiagramHandler(IRepository<Diagram> repository)
     : IRequestHandler<UpdateDiagramCommand, Result<DiagramDto>>
 {
     public async Task<Result<DiagramDto>> Handle(UpdateDiagramCommand request, CancellationToken cancellationToken)
     {
+        if (TextLimits.Check(("Name", request.Name, TextLimits.Name, true), ("Description", request.Description, TextLimits.Description, false)) is { } tooLong)
+            return Result<DiagramDto>.Failure(tooLong);
         if (DiagramContentValidator.Validate(request.JsonData) is { } invalid)
             return Result<DiagramDto>.Failure(invalid);
 
         try
         {
-            var diagram = await repository.GetByIdAsync(request.Id, cancellationToken);
-            
-            if (diagram == null || diagram.IsDeleted)
-                return Result<DiagramDto>.Failure("Diagram not found");
+            var diagram = await OwnedDiagrams.FindAsync(repository, request.Id, request.OwnerId, cancellationToken);
+            if (diagram is null)
+                return Result<DiagramDto>.Failure(OwnedDiagrams.NotFound);
 
             diagram.Name = request.Name;
             diagram.Description = request.Description;

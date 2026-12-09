@@ -8,14 +8,11 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Scenarios.Queries;
 
 /// <summary>
-/// Query to get a scenario by ID
+/// A version of a diagram owned by the guest
 /// </summary>
-public sealed record GetScenarioByIdQuery(Guid Id) : IRequest<Result<ScenarioDto>>;
+public sealed record GetScenarioByIdQuery(string OwnerId, Guid Id) : IRequest<Result<ScenarioDto>>;
 
-/// <summary>
-/// Handler for GetScenarioByIdQuery
-/// </summary>
-public sealed class GetScenarioByIdHandler(IRepository<Scenario> repository) 
+public sealed class GetScenarioByIdHandler(IRepository<Scenario> repository, IRepository<Diagram> diagramRepository)
     : IRequestHandler<GetScenarioByIdQuery, Result<ScenarioDto>>
 {
     public async Task<Result<ScenarioDto>> Handle(GetScenarioByIdQuery request, CancellationToken cancellationToken)
@@ -23,7 +20,8 @@ public sealed class GetScenarioByIdHandler(IRepository<Scenario> repository)
         try
         {
             var scenario = await repository.GetByIdAsync(request.Id, cancellationToken);
-            if (scenario == null || scenario.IsDeleted)
+            if (scenario is null || scenario.IsDeleted
+                || await OwnedDiagrams.FindAsync(diagramRepository, scenario.DiagramId, request.OwnerId, cancellationToken) is null)
                 return Result<ScenarioDto>.Failure("Scenario not found");
 
             return Result<ScenarioDto>.Success(scenario.ToDto());

@@ -10,13 +10,13 @@
 | Positioning | A free engineering playground for developers to explore, experiment with, and learn system design, software architecture, and engineering concepts. Part of the TEDU developer education ecosystem; supports the TEDU-70 System Design course. |
 
 Use **SysLab** in product UI (headers, buttons, page titles) and **SysLab by TEDU** where the product is introduced
-to someone new (login page footer, metadata, social cards, README).
+to someone new (home page, metadata, social cards, README).
 
 ## Colours
 
 | Token | Hex | Tailwind class | Use |
 |---|---|---|---|
-| Navy | `#07152F` | `brand-navy` | Brand surfaces: login, loading screen, logo background, `theme-color` |
+| Navy | `#07152F` | `brand-navy` | Brand surfaces: home page hero, logo background, `theme-color` |
 | Primary blue | `#2563EB` | `brand-blue` (same value as `primary`) | Primary actions, links, wordmark gradient start |
 | Cyan | `#06B6D4` | `brand-cyan` | Accents on dark surfaces only (too light for text on white) |
 | Purple | `#8B5CF6` | `brand-purple` | Wordmark gradient end, accents |
@@ -33,7 +33,7 @@ background flattened to brand navy. Paths are relative to `src/frontend/system-d
 
 | File | Size | Variant | Used by |
 |---|---|---|---|
-| `brand/syslab-logo.png` | 1200×443 | Full logo (mark + wordmark + tagline), on navy | Login page, README |
+| `brand/syslab-logo.png` | 1200×443 | Full logo (mark + wordmark + tagline), on navy | Home page, README |
 | `brand/og-image.png` | 1200×630 | Full logo centred, on navy | Open Graph / Twitter card |
 | `brand/syslab-icon-512.png` | 512×512 | Mark only | Web app manifest |
 | `brand/syslab-icon-192.png` | 192×192 | Mark only | Manifest, app header, editor top bar, loading screen |

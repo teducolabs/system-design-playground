@@ -2,16 +2,17 @@ import { create } from 'zustand';
 import { diagramApi, type DiagramDto } from '../services/api';
 import { scenarioApi } from '../services/scenario.service';
 import { parseDiagram, starterDiagram, type Diagram } from '../diagram/model';
+import { LAST_OPENED_DRAFT, readDraft, setLastOpened, writeDraft } from '../services/localStore';
 import { useDiagramStore } from './useDiagramStore';
 import { useLiveSimStore } from './useLiveSimStore';
 
 /**
- * Document open in the editor: a saved project (has an id, stored in localStorage per guest id) or the local draft (no id).
- * Drafts autosave to localStorage; diagrams with an id are saved only when Save is clicked.
+ * Document open in the editor: a saved project (has an id, stored on the server under the guest id) or the local draft (no id).
+ * Drafts autosave to the browser (localStorage with storage consent, otherwise memory); projects are saved only when Save is clicked.
+ * Both are namespaced by the guest id, and the last opened one is remembered so the playground reopens it.
  * "Unsaved" = useDiagramStore's revision differs from savedRevision.
  */
 
-export const SCRATCH_STORAGE_KEY = 'sdp.scratch.v2';
 const DEFAULT_NAME = 'Untitled diagram';
 
 interface DocumentState {
@@ -42,7 +43,7 @@ interface DocumentState {
 
 function readScratch(): Diagram | null {
   try {
-    const raw = localStorage.getItem(SCRATCH_STORAGE_KEY);
+    const raw = readDraft();
     return raw ? parseDiagram(raw) : null;
   } catch {
     return null;
@@ -66,6 +67,7 @@ export const useDocumentStore = create<DocumentState>()((set, get) => {
       loading: false,
       loadError: null,
     });
+    setLastOpened(dto.id);
   };
 
   return {
@@ -82,11 +84,12 @@ export const useDocumentStore = create<DocumentState>()((set, get) => {
       useLiveSimStore.getState().stop();
       useDiagramStore.getState().setDiagram(readScratch() ?? starterDiagram());
       set({ diagramId: null, name: DEFAULT_NAME, description: '', savedRevision: currentRevision(), metaDirty: false, loadError: null });
+      setLastOpened(LAST_OPENED_DRAFT);
     },
 
     openNew: () => {
       try {
-        localStorage.setItem(SCRATCH_STORAGE_KEY, JSON.stringify(starterDiagram()));
+        writeDraft(JSON.stringify(starterDiagram()));
       } catch {
         // ignore: openScratch falls back to the starter diagram
       }
@@ -123,6 +126,7 @@ export const useDocumentStore = create<DocumentState>()((set, get) => {
       try {
         const dto = await diagramApi.create({ name, description, jsonData: serialize() });
         set({ diagramId: dto.id, name: dto.name, description: dto.description ?? '', savedRevision: revision, metaDirty: false });
+        setLastOpened(dto.id);
         return dto.id;
       } finally {
         set({ saving: false });
@@ -167,7 +171,7 @@ export function startScratchAutosave(): () => void {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       try {
-        localStorage.setItem(SCRATCH_STORAGE_KEY, serialize());
+        writeDraft(serialize());
       } catch {
         // localStorage full or blocked: ignore, the draft is only a convenience
       }

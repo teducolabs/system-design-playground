@@ -14,6 +14,11 @@ public static class DiagramContentValidator
     /// <summary>Returns null if valid, otherwise an error message</summary>
     public static string? Validate(string json)
     {
+        if (string.IsNullOrEmpty(json))
+            return "Diagram content is empty";
+        if (json.Length > GuestQuotas.MaxContentLength)
+            return $"Diagram content is too large (max {GuestQuotas.MaxContentLength / 1024} KB)";
+
         DiagramContent? diagram;
         try
         {

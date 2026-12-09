@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { HardDrive } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { BRAND } from '../config/brand';
 import { BrandMark, BrandWordmark } from './BrandLogo';
 
@@ -27,9 +27,12 @@ export const AppHeader: React.FC = () => (
         Settings
       </NavLink>
     </nav>
-    <span className="ml-auto hidden sm:inline-flex items-center gap-1.5 text-[12px] text-muted" title="Projects are stored in this browser's local storage">
-      <HardDrive className="w-3.5 h-3.5" />
-      Saved in this browser
+    <span
+      className="ml-auto hidden sm:inline-flex items-center gap-1.5 text-[12px] text-muted"
+      title="No account and no personal data: projects are linked to an anonymous id kept in this browser"
+    >
+      <ShieldCheck className="w-3.5 h-3.5" />
+      Anonymous · no sign-up
     </span>
   </header>
 );

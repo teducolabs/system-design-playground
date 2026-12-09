@@ -8,9 +8,10 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Scenarios.Commands;
 
 /// <summary>
-/// Command to save a new scenario
+/// Command to save a new version (scenario) of a diagram owned by the guest
 /// </summary>
 public sealed record SaveScenarioCommand(
+    string OwnerId,
     Guid DiagramId,
     string Name,
     string VersionTag,
@@ -20,25 +21,26 @@ public sealed record SaveScenarioCommand(
     bool IsSnapshot = false
 ) : IRequest<Result<ScenarioDto>>;
 
-/// <summary>
-/// Handler for SaveScenarioCommand - uses a primary constructor
-/// </summary>
-public sealed class SaveScenarioHandler(IRepository<Scenario> scenarioRepository, IRepository<Diagram> diagramRepository) 
+public sealed class SaveScenarioHandler(IRepository<Scenario> scenarioRepository, IRepository<Diagram> diagramRepository)
     : IRequestHandler<SaveScenarioCommand, Result<ScenarioDto>>
 {
     public async Task<Result<ScenarioDto>> Handle(SaveScenarioCommand request, CancellationToken cancellationToken)
     {
+        if (TextLimits.Check(("Name", request.Name, TextLimits.Name, true), ("VersionTag", request.VersionTag, TextLimits.VersionTag, true),
+                ("ChangeLog", request.ChangeLog, TextLimits.ChangeLog, false)) is { } tooLong)
+            return Result<ScenarioDto>.Failure(tooLong);
         if (DiagramContentValidator.Validate(request.ContentJson) is { } invalid)
             return Result<ScenarioDto>.Failure(invalid);
 
         try
         {
-            // Check that the diagram exists
-            var diagramExists = await diagramRepository.ExistsAsync(request.DiagramId, cancellationToken);
-            if (!diagramExists)
-                return Result<ScenarioDto>.Failure("Diagram not found");
+            if (await OwnedDiagrams.FindAsync(diagramRepository, request.DiagramId, request.OwnerId, cancellationToken) is null)
+                return Result<ScenarioDto>.Failure(OwnedDiagrams.NotFound);
 
-            // Create the new scenario
+            var count = await scenarioRepository.CountAsync(s => s.DiagramId == request.DiagramId && !s.IsDeleted, cancellationToken);
+            if (count >= GuestQuotas.MaxVersionsPerDiagram)
+                return Result<ScenarioDto>.Failure($"A project can have at most {GuestQuotas.MaxVersionsPerDiagram} versions.");
+
             var scenario = new Scenario
             {
                 DiagramId = request.DiagramId,

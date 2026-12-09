@@ -2,6 +2,8 @@
 ### Use the REST Client extension in VS Code
 
 @baseUrl = http://localhost:5209
+# Anonymous guest id (any "guest-<uuid>"); requests only see this guest's diagrams
+@guestId = guest-3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b
 @diagramId = 
 @scenarioId = 
 @runId = 
@@ -12,26 +14,30 @@
 
 ### 1. Create a new diagram
 POST {{baseUrl}}/api/diagrams
+X-Guest-Id: {{guestId}}
 Content-Type: application/json
 
 {
   "name": "E-Commerce Platform",
   "description": "Scalable microservices architecture for e-commerce",
-  "jsonData": "{\"nodes\":[],\"edges\":[]}",
-  "createdBy": "admin"
+  "jsonData": "{\"nodes\":[],\"edges\":[]}"
 }
 
 ### 2. Get all diagrams
 GET {{baseUrl}}/api/diagrams
+X-Guest-Id: {{guestId}}
 
 ### 4. Search diagrams by name
 GET {{baseUrl}}/api/diagrams?search=ecommerce
+X-Guest-Id: {{guestId}}
 
 ### 5. Get diagram by ID
 GET {{baseUrl}}/api/diagrams/{{diagramId}}
+X-Guest-Id: {{guestId}}
 
 ### 6. Update diagram
 PUT {{baseUrl}}/api/diagrams/{{diagramId}}
+X-Guest-Id: {{guestId}}
 Content-Type: application/json
 
 {
@@ -42,6 +48,7 @@ Content-Type: application/json
 
 ### 7. Delete diagram
 DELETE {{baseUrl}}/api/diagrams/{{diagramId}}
+X-Guest-Id: {{guestId}}
 
 ###############################################
 # SCENARIOS ENDPOINTS
@@ -49,6 +56,7 @@ DELETE {{baseUrl}}/api/diagrams/{{diagramId}}
 
 ### 8. Create a new scenario for a diagram
 POST {{baseUrl}}/api/diagrams/{{diagramId}}/scenarios
+X-Guest-Id: {{guestId}}
 Content-Type: application/json
 
 {
@@ -61,12 +69,15 @@ Content-Type: application/json
 
 ### 9. Get all scenarios of a diagram
 GET {{baseUrl}}/api/diagrams/{{diagramId}}/scenarios
+X-Guest-Id: {{guestId}}
 
 ### 10. Get scenario by ID
 GET {{baseUrl}}/api/scenarios/{{scenarioId}}
+X-Guest-Id: {{guestId}}
 
 ### 11. Update scenario
 PUT {{baseUrl}}/api/scenarios/{{scenarioId}}
+X-Guest-Id: {{guestId}}
 Content-Type: application/json
 
 {

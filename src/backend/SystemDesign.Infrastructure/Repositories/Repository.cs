@@ -34,6 +34,11 @@ public sealed class Repository<T>(ApplicationDbContext context) : IRepository<T>
         return await _dbSet.AnyAsync(e => e.Id == id, cancellationToken);
     }
 
+    public async Task<int> CountAsync(System.Linq.Expressions.Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
+    {
+        return await _dbSet.CountAsync(predicate, cancellationToken);
+    }
+
     public async Task<T> AddAsync(T entity, CancellationToken cancellationToken = default)
     {
         await _dbSet.AddAsync(entity, cancellationToken);

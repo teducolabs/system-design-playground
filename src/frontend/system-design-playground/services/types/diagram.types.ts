@@ -10,7 +10,6 @@ export interface DiagramDto {
   /** Diagram JSON (schema v2) */
   jsonData: string;
   version: number;
-  createdBy?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -19,7 +18,6 @@ export interface CreateDiagramDto {
   name: string;
   description?: string;
   jsonData: string;
-  createdBy?: string;
 }
 
 export interface UpdateDiagramDto {

@@ -19,6 +19,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { parseDiagram } from '../diagram/model';
 import { runHeadless } from '../diagram/compare';
 import { findTemplate } from '../templates/templates';
+import { ensureGuest, getConsent, getLastOpened, LAST_OPENED_DRAFT } from '../services/localStore';
+import { diagramApi } from '../services/api';
 import { exportCanvasToPng } from '../utils/exportCanvas';
 import { downloadK6Script, exportToK6 } from '../utils/exportK6';
 
@@ -50,6 +52,7 @@ const EditorLayout: React.FC = () => {
   const navigate = useNavigate();
   const idParam = searchParams.get('id');
   const isNew = searchParams.has('new');
+  const isDraft = searchParams.has('draft');
   const selectedNode = useSelectedNode();
   const diagramId = useDocumentStore((s) => s.diagramId);
   const loading = useDocumentStore((s) => s.loading);
@@ -67,8 +70,10 @@ const EditorLayout: React.FC = () => {
   useLiveSimulationSync();
   useEffect(() => startScratchAutosave(), []);
 
-  // Open a diagram from the URL: ?id=... (saved diagram), ?new=1 (new draft), ?template=... (draft from a template);
-  // otherwise reopen the local draft. After new/template, the URL is reset to /editor without reopening.
+  // Open a diagram from the URL: ?id=... (saved diagram), ?new=1 (new draft), ?template=... (draft from a template),
+  // ?draft=1 (the local draft). With no parameter, check the guest id in localStorage: a returning guest gets the
+  // project they last had open (or their draft); a browser without one gets a new guest id and starts fresh.
+  // After new/template, the URL is reset to /editor without reopening.
   const templateParam = searchParams.get('template');
   const skipNextOpen = useRef(false);
   useEffect(() => {
@@ -90,9 +95,28 @@ const EditorLayout: React.FC = () => {
       return;
     }
     if (idParam && idParam === doc.diagramId) return;
+    if (!idParam && !isDraft) {
+      const guest = ensureGuest();
+      const last = guest.isNew ? null : getLastOpened();
+      if (last && last !== LAST_OPENED_DRAFT) {
+        let cancelled = false;
+        diagramApi
+          .getById(last)
+          .then(() => !cancelled && navigate(`/editor?id=${last}`, { replace: true }))
+          .catch(() => {
+            if (cancelled) return;
+            doc.openScratch();
+            requestFitView();
+          });
+        return () => {
+          cancelled = true;
+        };
+      }
+      if (guest.isNew) toast.success('Welcome! No sign-up needed: your projects are linked to this browser.');
+    }
     const open = idParam ? doc.openFromApi(idParam) : Promise.resolve(doc.openScratch());
     open.then(requestFitView);
-  }, [idParam, isNew, templateParam, navigate]);
+  }, [idParam, isNew, isDraft, templateParam, navigate]);
 
   const save = useCallback(async () => {
     if (!useDocumentStore.getState().diagramId) {
@@ -109,7 +133,11 @@ const EditorLayout: React.FC = () => {
 
   const create = async (name: string, description: string) => {
     const id = await useDocumentStore.getState().create(name, description);
-    toast.success(`“${name}” saved to your projects`);
+    toast.success(
+      getConsent() === 'accepted'
+        ? `“${name}” saved to your projects`
+        : `“${name}” saved for this session. Accept storage in Settings to keep it after you close the tab.`,
+    );
     navigate(`/editor?id=${id}`, { replace: true });
   };
 

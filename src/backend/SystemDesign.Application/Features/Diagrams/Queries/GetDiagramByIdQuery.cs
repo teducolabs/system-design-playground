@@ -8,26 +8,21 @@ using SystemDesign.Domain.Entities;
 namespace SystemDesign.Application.Features.Diagrams.Queries;
 
 /// <summary>
-/// Query to get a diagram by ID
+/// A diagram owned by the guest
 /// </summary>
-public sealed record GetDiagramByIdQuery(Guid Id) : IRequest<Result<DiagramDto>>;
+public sealed record GetDiagramByIdQuery(string OwnerId, Guid Id) : IRequest<Result<DiagramDto>>;
 
-/// <summary>
-/// Handler for GetDiagramByIdQuery
-/// </summary>
-public sealed class GetDiagramByIdHandler(IRepository<Diagram> repository) 
+public sealed class GetDiagramByIdHandler(IRepository<Diagram> repository)
     : IRequestHandler<GetDiagramByIdQuery, Result<DiagramDto>>
 {
     public async Task<Result<DiagramDto>> Handle(GetDiagramByIdQuery request, CancellationToken cancellationToken)
     {
         try
         {
-            var diagram = await repository.GetByIdAsync(request.Id, cancellationToken);
-            
-            if (diagram == null || diagram.IsDeleted)
-                return Result<DiagramDto>.Failure("Diagram not found");
-
-            return Result<DiagramDto>.Success(diagram.ToDto());
+            var diagram = await OwnedDiagrams.FindAsync(repository, request.Id, request.OwnerId, cancellationToken);
+            return diagram is null
+                ? Result<DiagramDto>.Failure(OwnedDiagrams.NotFound)
+                : Result<DiagramDto>.Success(diagram.ToDto());
         }
         catch (Exception ex)
         {
