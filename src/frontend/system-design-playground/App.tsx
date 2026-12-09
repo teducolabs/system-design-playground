@@ -1,10 +1,8 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from './contexts/AuthContext';
-import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppHeader } from './components/AppHeader';
 import { ToastContainer } from './components/Toast';
-import { LoginPage } from './pages/LoginPage';
+import { LandingPage } from './pages/LandingPage';
 import { ProjectListPage } from './pages/ProjectListPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { EditorPage } from './pages/EditorPage';
@@ -18,31 +16,21 @@ const PageShell: React.FC = () => (
   </div>
 );
 
+/** No sign-in: every page is public; projects are stored in this browser under a guest id */
 const App: React.FC = () => (
   <BrowserRouter>
-    <AuthProvider>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          element={
-            <ProtectedRoute>
-              <Outlet />
-            </ProtectedRoute>
-          }
-        >
-          {/* Editor is full-screen, with controls floating over the canvas */}
-          <Route path="/editor" element={<EditorPage />} />
-          <Route element={<PageShell />}>
-            <Route path="/" element={<Navigate to="/projects" replace />} />
-            <Route path="/projects" element={<ProjectListPage />} />
-            <Route path="/compare" element={<ComparePage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="*" element={<Navigate to="/projects" replace />} />
-          </Route>
-        </Route>
-      </Routes>
-      <ToastContainer />
-    </AuthProvider>
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      {/* Editor is full-screen, with controls floating over the canvas */}
+      <Route path="/editor" element={<EditorPage />} />
+      <Route element={<PageShell />}>
+        <Route path="/projects" element={<ProjectListPage />} />
+        <Route path="/compare" element={<ComparePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+    <ToastContainer />
   </BrowserRouter>
 );
 

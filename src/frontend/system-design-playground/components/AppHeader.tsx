@@ -1,7 +1,6 @@
 import React from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { Link, NavLink } from 'react-router-dom';
+import { HardDrive } from 'lucide-react';
 import { BRAND } from '../config/brand';
 import { BrandMark, BrandWordmark } from './BrandLogo';
 
@@ -11,42 +10,26 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 /** Top bar for non-editor pages (projects, compare, settings) */
-export const AppHeader: React.FC = () => {
-  const navigate = useNavigate();
-  const { user, logout } = useAuth();
-
-  return (
-    <header className="h-14 shrink-0 bg-white border-b border-border flex items-center gap-4 px-6">
-      <Link to="/projects" className="flex items-center gap-2" aria-label={`${BRAND.name} – all projects`}>
-        <BrandMark />
-        <BrandWordmark className="text-[15px]" />
-      </Link>
-      <nav className="flex items-center gap-1">
-        <NavLink to="/projects" className={navClass}>
-          Projects
-        </NavLink>
-        <NavLink to="/editor" className={navClass}>
-          Editor
-        </NavLink>
-        <NavLink to="/settings" className={navClass}>
-          Settings
-        </NavLink>
-      </nav>
-      <div className="ml-auto flex items-center gap-3">
-        <span className="text-[12px] text-muted hidden sm:inline">{user?.email}</span>
-        <button
-          type="button"
-          onClick={() => {
-            logout();
-            navigate('/login');
-          }}
-          className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-[13px] text-muted hover:text-ink hover:bg-gray-50"
-          title="Sign out"
-        >
-          <LogOut className="w-4 h-4" />
-          Sign out
-        </button>
-      </div>
-    </header>
-  );
-};
+export const AppHeader: React.FC = () => (
+  <header className="h-14 shrink-0 bg-white border-b border-border flex items-center gap-4 px-6">
+    <Link to="/" className="flex items-center gap-2" aria-label={`${BRAND.name} – home`}>
+      <BrandMark />
+      <BrandWordmark className="text-[15px]" />
+    </Link>
+    <nav className="flex items-center gap-1">
+      <NavLink to="/projects" className={navClass}>
+        Projects
+      </NavLink>
+      <NavLink to="/editor" className={navClass}>
+        Editor
+      </NavLink>
+      <NavLink to="/settings" className={navClass}>
+        Settings
+      </NavLink>
+    </nav>
+    <span className="ml-auto hidden sm:inline-flex items-center gap-1.5 text-[12px] text-muted" title="Projects are stored in this browser's local storage">
+      <HardDrive className="w-3.5 h-3.5" />
+      Saved in this browser
+    </span>
+  </header>
+);

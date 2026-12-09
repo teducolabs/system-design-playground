@@ -112,7 +112,7 @@ export const ProjectListPage: React.FC = () => {
         <div className="flex items-end justify-between gap-4 mb-6">
           <div>
             <h1 className="text-[24px] font-bold text-ink tracking-tight">Projects</h1>
-            <p className="text-[13px] text-muted mt-0.5">Your saved architecture diagrams.</p>
+            <p className="text-[13px] text-muted mt-0.5">Your architecture diagrams, saved in this browser.</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="relative">

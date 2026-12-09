@@ -6,7 +6,7 @@ import { useDiagramStore } from './useDiagramStore';
 import { useLiveSimStore } from './useLiveSimStore';
 
 /**
- * Document open in the editor: a diagram saved via the API (has an id) or a local draft (no id).
+ * Document open in the editor: a saved project (has an id, stored in localStorage per guest id) or the local draft (no id).
  * Drafts autosave to localStorage; diagrams with an id are saved only when Save is clicked.
  * "Unsaved" = useDiagramStore's revision differs from savedRevision.
  */
@@ -32,7 +32,7 @@ interface DocumentState {
   openFromApi: (id: string) => Promise<void>;
   /** Overwrite a diagram that has an id; returns false if there is no id yet (needs a name first) */
   save: () => Promise<boolean>;
-  /** Create a new diagram via the API from the current content; returns the id */
+  /** Save the current content as a new project; returns the id */
   create: (name: string, description: string) => Promise<string>;
   saveVersion: (versionTag: string, name: string, changeLog: string) => Promise<void>;
   /** Replace the current content with an older version (unsaved until Save is clicked) */
