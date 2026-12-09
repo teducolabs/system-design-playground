@@ -1,6 +1,5 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Handle, Position, type NodeProps } from 'reactflow';
-import { Info } from 'lucide-react';
 import { componentOf, kindLabel, type NodeData } from '../../diagram/model';
 import { useDiagramStore } from '../../stores/useDiagramStore';
 import { useNodeLiveStats } from '../../stores/useLiveSimStore';
@@ -8,48 +7,67 @@ import type { NodeLiveStats, NodeLiveStatus } from '../../simulation/types';
 import { formatCount, formatRate } from '../../simulation/format';
 import { KindIcon, handleColor } from './ui';
 
-const STATUS_DOT: Record<NodeLiveStatus, string> = {
-  idle: 'bg-gray-300',
-  healthy: 'bg-emerald-500',
-  warning: 'bg-amber-500',
-  critical: 'bg-red-500',
-  down: 'bg-red-600',
+/** Viền thẻ theo trạng thái (dải màu bên trái thể hiện loại, viền thể hiện sức khoẻ) */
+const STATUS_BORDER: Record<NodeLiveStatus, string> = {
+  idle: 'border-gray-200',
+  healthy: 'border-gray-200',
+  warning: 'border-amber-400',
+  critical: 'border-red-400',
+  down: 'border-red-500 border-dashed',
 };
 
-const STATUS_RING: Record<NodeLiveStatus, string> = {
-  idle: 'border-border',
-  healthy: 'border-border',
-  warning: 'border-amber-300',
-  critical: 'border-red-300',
-  down: 'border-red-400',
-};
+/** Màu theo mức tải: xanh lá < 75% ≤ vàng < 90% ≤ đỏ */
+function loadColor(ratio: number): string {
+  return ratio >= 0.9 ? '#dc2626' : ratio >= 0.75 ? '#d97706' : '#059669';
+}
 
-const Cell: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="flex-1 min-w-0 rounded-lg bg-gray-50 border border-gray-100 px-2.5 py-1.5">
-    <div className="text-[10px] text-muted">{label}</div>
-    <div className="text-[15px] font-semibold text-ink tabular-nums truncate">{value}</div>
-  </div>
-);
+const RING_SIZE = 46;
+const RING_STROKE = 3;
 
-const Meter: React.FC<{ label: string; ratio: number; value: string }> = ({ label, ratio, value }) => {
-  const color = ratio >= 0.9 ? 'bg-red-500' : ratio >= 0.75 ? 'bg-amber-500' : 'bg-sky-500';
+/** Icon có vòng tải bao quanh; khi chưa chạy mô phỏng thì chỉ là icon */
+const LoadRing: React.FC<{ ratio: number | null; children: React.ReactNode }> = ({ ratio, children }) => {
+  const r = (RING_SIZE - RING_STROKE) / 2;
+  const circumference = 2 * Math.PI * r;
+  const clamped = ratio === null ? 0 : Math.max(0, Math.min(1, ratio));
   return (
-    <div>
-      <div className="flex justify-between text-[11px] mb-1">
-        <span className="text-muted">{label}</span>
-        <span className="font-medium text-ink tabular-nums">{value}</span>
-      </div>
-      <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
-        <div className={`h-full rounded-full transition-[width] duration-300 ${color}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
-      </div>
+    <div className="relative shrink-0 flex items-center justify-center" style={{ width: RING_SIZE, height: RING_SIZE }}>
+      {ratio !== null && (
+        <svg className="absolute inset-0 -rotate-90" width={RING_SIZE} height={RING_SIZE} aria-hidden>
+          <circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={r} fill="none" stroke="#eef0f3" strokeWidth={RING_STROKE} />
+          <circle
+            cx={RING_SIZE / 2}
+            cy={RING_SIZE / 2}
+            r={r}
+            fill="none"
+            stroke={loadColor(clamped)}
+            strokeWidth={RING_STROKE}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={circumference * (1 - clamped)}
+            className="transition-[stroke-dashoffset] duration-300"
+          />
+        </svg>
+      )}
+      {children}
     </div>
   );
 };
 
-function secondCell(stats: NodeLiveStats): [string, string] {
-  if (stats.backlog !== undefined) return ['Backlog', formatCount(stats.backlog)];
-  if (stats.instances !== undefined) return ['Instances', `${stats.instances}${stats.pendingInstances ? ` +${stats.pendingInstances}` : ''}`];
-  return ['Queue', formatCount(stats.queue)];
+/** Một mục trong dòng số liệu cuối thẻ */
+const Fact: React.FC<{ children: React.ReactNode; tone?: 'muted' | 'bad'; title?: string }> = ({ children, tone = 'muted', title }) => (
+  <span className={`whitespace-nowrap ${tone === 'bad' ? 'text-red-600' : 'text-gray-600'}`} title={title}>
+    {children}
+  </span>
+);
+
+/** Mục thứ hai của dòng số liệu: tồn đọng, số instance hoặc hàng đợi */
+function capacityFact(stats: NodeLiveStats): { text: string; title: string } {
+  if (stats.backlog !== undefined) return { text: `${formatCount(stats.backlog)} waiting`, title: 'Messages waiting in the backlog' };
+  if (stats.instances !== undefined) {
+    const pending = stats.pendingInstances ? ` (+${stats.pendingInstances})` : '';
+    return { text: `×${stats.instances}${pending}`, title: 'Running instances (starting)' };
+  }
+  return { text: `q ${formatCount(stats.queue)}`, title: 'Requests queued' };
 }
 
 /** Tên node: bấm đúp để đổi */
@@ -65,7 +83,7 @@ const Title: React.FC<{ nodeId: string; label: string }> = ({ nodeId, label }) =
 
   if (!editing) {
     return (
-      <div className="text-[15px] font-semibold text-ink truncate leading-tight" onDoubleClick={() => { setDraft(label); setEditing(true); }} title="Double-click to rename">
+      <div className="text-[14px] font-semibold text-ink truncate leading-tight" onDoubleClick={() => { setDraft(label); setEditing(true); }} title="Double-click to rename">
         {label}
       </div>
     );
@@ -78,7 +96,7 @@ const Title: React.FC<{ nodeId: string; label: string }> = ({ nodeId, label }) =
   return (
     <input
       ref={inputRef}
-      className="nodrag w-full text-[15px] font-semibold text-ink leading-tight bg-white border border-primary rounded px-1 -mx-1 outline-none"
+      className="nodrag w-full text-[14px] font-semibold text-ink leading-tight bg-white border border-primary rounded px-1 -mx-1 outline-none"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -91,91 +109,77 @@ const Title: React.FC<{ nodeId: string; label: string }> = ({ nodeId, label }) =
   );
 };
 
-/** Thẻ node trên canvas: icon, tên, kiểu; khi mô phỏng thì hiện cảnh báo, số request và mức dùng tài nguyên */
+/** Thẻ node trên canvas: dải màu theo loại, vòng tải quanh icon, một dòng số liệu khi mô phỏng */
 export const ComponentNode = memo(({ id, data, selected }: NodeProps<NodeData>) => {
   const live = useNodeLiveStats(id);
-  const selectNode = useDiagramStore((s) => s.selectNode);
   const component = componentOf(data);
   const color = handleColor(data.kind);
   const isSource = data.kind === 'trafficSource';
   const status: NodeLiveStatus = live?.status ?? 'idle';
-
-  const border = selected ? 'border-primary ring-4 ring-primary/10' : STATUS_RING[status];
-  const [secondLabel, secondValue] = live ? secondCell(live) : ['', ''];
+  const kind = kindLabel(data.kind);
+  const subtitle = component.label !== kind && component.label !== data.label ? `${kind} · ${component.label}` : kind;
+  const showLoad = Boolean(live) && !isSource;
+  const border = selected ? 'border-primary ring-2 ring-primary/20' : STATUS_BORDER[status];
+  const alertTone = status === 'down' || status === 'critical' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800';
 
   return (
-    <div className={`w-[228px] rounded-2xl bg-white border shadow-float transition-colors ${border}`}>
-      {!isSource && (
-        <Handle type="target" position={Position.Left} style={{ borderColor: color, left: -6 }} />
-      )}
+    <div className={`relative w-[228px] rounded-lg bg-white border shadow-sm transition-colors ${border}`}>
+      <span className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-[7px]" style={{ backgroundColor: color }} aria-hidden />
+      {!isSource && <Handle type="target" position={Position.Left} style={{ borderColor: color, left: -6 }} />}
 
-      <div className="p-3.5">
-        <div className="flex items-center gap-3">
-          <KindIcon kind={data.kind} icon={component.icon} size="lg" />
-          <div className="min-w-0 flex-1">
-            <Title nodeId={id} label={data.label} />
-            <div className="text-[12px] text-muted truncate">{kindLabel(data.kind)}</div>
-          </div>
-          <div className="flex items-center gap-1.5 self-start">
-            <button
-              type="button"
-              className="nodrag text-gray-300 hover:text-muted"
-              title="Properties"
-              onClick={(e) => {
-                e.stopPropagation();
-                selectNode(id);
-              }}
-            >
-              <Info className="w-4 h-4" />
-            </button>
-            <span className={`w-2 h-2 rounded-full ${STATUS_DOT[status]}`} title={status} />
-          </div>
+      <div className="flex items-center gap-2.5 pl-4 pr-3 py-2.5">
+        <LoadRing ratio={showLoad ? live!.utilization : null}>
+          <KindIcon kind={data.kind} icon={component.icon} size="md" />
+        </LoadRing>
+        <div className="min-w-0 flex-1">
+          <Title nodeId={id} label={data.label} />
+          <div className="text-[11px] text-muted truncate">{subtitle}</div>
         </div>
-
-        {isSource && !live && (
-          <div className="flex gap-2 mt-3">
-            <Cell label="Users" value={formatCount(data.params.users)} />
-            <Cell label="Rate" value={`${formatRate(data.params.requestsPerSecond)}/s`} />
-          </div>
-        )}
-
-        {live && (
-          <div className="mt-3 space-y-2.5">
-            {live.alert && (
-              <div
-                className={`text-[11px] font-medium px-2.5 py-1 rounded-lg border ${
-                  status === 'down' || status === 'critical'
-                    ? 'bg-red-50 border-red-200 text-red-700'
-                    : 'bg-amber-50 border-amber-200 text-amber-800'
-                }`}
-              >
-                ⚠ {live.alert}
-              </div>
-            )}
-            <div className="flex gap-2">
-              {isSource ? (
-                <>
-                  <Cell label="Users" value={formatCount(data.params.users)} />
-                  <Cell label="Rate" value={`${formatRate(live.inRps)}/s`} />
-                </>
-              ) : (
-                <>
-                  <Cell label="Served" value={`${formatRate(live.okRps)}/s`} />
-                  <Cell label={secondLabel} value={secondValue} />
-                </>
-              )}
+        {showLoad && (
+          <div className="text-right shrink-0">
+            <div className="text-[15px] font-bold tabular-nums leading-none" style={{ color: loadColor(live!.utilization) }}>
+              {Math.round(live!.utilization * 100)}%
             </div>
-            {!isSource && <Meter label={live.utilizationLabel} ratio={live.utilization} value={`${Math.round(live.utilization * 100)}%`} />}
-            {live.memoryLimitMb !== undefined && live.memoryMb !== undefined && (
-              <Meter
-                label="Memory"
-                ratio={live.memoryMb / live.memoryLimitMb}
-                value={`${(live.memoryMb / 1024).toFixed(1)} / ${(live.memoryLimitMb / 1024).toFixed(0)} GB`}
-              />
-            )}
+            <div className="text-[9px] uppercase tracking-wide text-gray-400 mt-0.5">{live!.utilizationLabel}</div>
           </div>
         )}
       </div>
+
+      {(isSource || live) && (
+        <div
+          className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 pl-4 pr-3 py-1.5 border-t border-gray-100 bg-gray-50/70 font-mono text-[11px] tabular-nums ${
+            live?.alert ? '' : 'rounded-b-lg'
+          }`}
+        >
+          {isSource ? (
+            <>
+              <Fact title="Concurrent users">{formatCount(data.params.users)} users</Fact>
+              <Fact title={live ? 'Requests sent per second' : 'Configured request rate'}>
+                {formatRate(live ? live.inRps : data.params.requestsPerSecond)}/s
+              </Fact>
+              {live && live.errRps > 0.05 && <Fact tone="bad" title="Failed requests per second">✕ {formatRate(live.errRps)}/s</Fact>}
+            </>
+          ) : (
+            live && (
+              <>
+                <Fact title="Requests in → served per second">
+                  {formatRate(live.inRps)}→{formatRate(live.okRps)}/s
+                </Fact>
+                {(() => {
+                  const fact = capacityFact(live);
+                  return <Fact title={fact.title}>{fact.text}</Fact>;
+                })()}
+                {live.memoryLimitMb !== undefined && live.memoryMb !== undefined && (
+                  <Fact title="Memory used">mem {Math.round((live.memoryMb / live.memoryLimitMb) * 100)}%</Fact>
+                )}
+                {live.errRps > 0.05 && <Fact tone="bad" title="Failed requests per second">✕ {formatRate(live.errRps)}</Fact>}
+              </>
+            )
+          )}
+        </div>
+      )}
+
+      {live?.alert && <div className={`px-4 py-1 text-[11px] font-medium rounded-b-lg ${alertTone}`}>{live.alert}</div>}
 
       <Handle type="source" position={Position.Right} style={{ borderColor: color, right: -6 }} />
     </div>

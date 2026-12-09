@@ -26,7 +26,7 @@ const INSETS = { left: 32, right: 32, top: 32, bottom: 32 };
 export const CANVAS_ELEMENT_ID = 'editor-canvas';
 
 /** Nửa kích thước thẻ node, để điểm thả rơi vào giữa thẻ */
-const NODE_HALF = { x: 114, y: 48 };
+const NODE_HALF = { x: 114, y: 34 };
 
 /** Canvas sơ đồ (vùng giữa editor): nền chấm, kéo thả từ thư viện, nối dây, phóng to/thu nhỏ */
 export const EditorCanvas: React.FC = () => {
