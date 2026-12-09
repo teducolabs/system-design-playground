@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { BrandMark } from './BrandLogo';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -17,10 +18,11 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   // Show loading state while checking authentication
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-          <p className="text-gray-600">Checking authentication...</p>
+      <div className="min-h-screen flex items-center justify-center bg-brand-navy" role="status" aria-live="polite">
+        <div className="flex flex-col items-center text-center">
+          <BrandMark className="w-14 h-14 mb-5" />
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-2 border-white/15 border-t-brand-cyan mb-4"></div>
+          <p className="text-slate-300 text-sm">Checking authentication...</p>
         </div>
       </div>
     );

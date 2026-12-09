@@ -8,6 +8,7 @@ import { diffDiagrams, isEmptyDiff, runHeadless, type DiagramDiff, type RunSumma
 import { LOAD_PROFILES, isLoadProfileId, type LoadProfileId } from '../simulation/loadProfiles';
 import { formatMs, formatPercent, formatRate } from '../simulation/format';
 import { KindIcon } from '../components/editor/ui';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 type Mark = 'added' | 'removed' | 'changed' | null;
 
@@ -165,6 +166,7 @@ const SIM_SECONDS = 60;
 
 /** Compare two versions: side-by-side diagrams, list of differences, simulate both with the same scenario and seed */
 export const ComparePage: React.FC = () => {
+  useDocumentTitle('Compare versions');
   const [searchParams] = useSearchParams();
   const ids = [searchParams.get('scenario1'), searchParams.get('scenario2')];
   const [versions, setVersions] = useState<[ScenarioDto, ScenarioDto] | null>(null);

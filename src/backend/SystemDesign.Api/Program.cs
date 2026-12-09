@@ -109,16 +109,18 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 // Configure OpenAPI (Swagger) for .NET 10
 builder.Services.AddOpenApi();
 
-// Configure CORS
+// Configure CORS. Origins come from Cors:AllowedOrigins (comma-separated), overridable per environment
+// with the Cors__AllowedOrigins environment variable.
+var corsOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? string.Empty)
+    .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+if (corsOrigins.Length == 0)
+    throw new InvalidOperationException("Cors:AllowedOrigins is not configured");
+
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.WithOrigins(
-                "http://localhost:5173",
-                "http://localhost:3000",
-                "https://playground.tedu.com.vn"
-              )
+        policy.WithOrigins(corsOrigins)
               .AllowAnyMethod()
               .AllowAnyHeader()
               .AllowCredentials();

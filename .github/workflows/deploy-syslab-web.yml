@@ -1,18 +1,21 @@
 # =============================================================================
-# Deploy "playground-web" (https://playground.tedu.com.vn)
+# Deploy SysLab web – app id "syslab-web" (https://syslab.tedu.com.vn)
 # -----------------------------------------------------------------------------
 # Static React/Vite SPA. nginx serves APP_DIR/current directly (try_files ->
 # index.html); there is no systemd service. The nginx vhost and SSL cert are
-# managed by server-infrastructure-iac (app `playground-web`).
+# managed by server-infrastructure-iac (app `syslab-web`). The app id,
+# APP_DIR and artifact names must match the Ansible inventory.
+# See docs/DEPLOYMENT.md.
 #
-# The API URL is baked in at build time. It comes from the repository variable
-# VITE_API_BASE_URL when set, otherwise from .env.production.
+# The API URL and the public site URL (canonical / Open Graph) are baked in at
+# build time. They come from the repository variables VITE_API_BASE_URL and
+# VITE_PUBLIC_SITE_URL when set, otherwise from .env.production.
 #
 # First deploy: run on the server repo
-#   ansible-playbook playbooks/deploy-apps.yml -e '{"target_apps":["playground-web"]}'
+#   ansible-playbook playbooks/deploy-apps.yml -e '{"target_apps":["syslab-web"]}'
 # once to create the vhost + cert (the workflow stages the artifact it needs).
 # =============================================================================
-name: Deploy playground-web
+name: Deploy syslab-web
 
 on:
   push:
@@ -20,11 +23,11 @@ on:
     paths:
       - "src/frontend/**"
       - "src/shared/**"
-      - ".github/workflows/deploy-playground-web.yml"
+      - ".github/workflows/deploy-syslab-web.yml"
   workflow_dispatch:
 
 concurrency:
-  group: deploy-playground-web
+  group: deploy-syslab-web
   cancel-in-progress: false
 
 permissions:
@@ -34,11 +37,11 @@ env:
   WORKDIR: src/frontend/system-design-playground
   DIST_DIR: dist
 
-  ARTIFACT_NAME: playground-web.zip
+  ARTIFACT_NAME: syslab-web.zip
   ARTIFACT_STAGE_DIR: /tmp/artifacts
 
-  SERVER_HOST: playground.tedu.com.vn
-  APP_DIR: /var/www/playground-web
+  SERVER_HOST: syslab.tedu.com.vn
+  APP_DIR: /var/www/syslab-web
 
 jobs:
   deploy:
@@ -65,9 +68,11 @@ jobs:
         env:
           # Empty repo variable => Vite falls back to .env.production
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_PUBLIC_SITE_URL: ${{ vars.VITE_PUBLIC_SITE_URL }}
         run: |
           set -e
           [ -n "${VITE_API_BASE_URL}" ] || unset VITE_API_BASE_URL
+          [ -n "${VITE_PUBLIC_SITE_URL}" ] || unset VITE_PUBLIC_SITE_URL
           rm -rf "${DIST_DIR}"
           npm run build
           rm -f "${DIST_DIR}/web.config"
@@ -83,7 +88,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: playground-web-${{ github.run_number }}
+          name: syslab-web-${{ github.run_number }}
           path: ${{ env.WORKDIR }}/${{ env.ARTIFACT_NAME }}
           retention-days: 7
           if-no-files-found: error
@@ -109,8 +114,8 @@ jobs:
           sudo ln -sfnT "${RELEASE_DIR}" "${APP_DIR}/current"
           echo "Current release: ${RELEASE_ID}"
 
-          if [ ! -e "/etc/nginx/sites-enabled/playground-web.conf" ]; then
-              echo "::warning::No nginx vhost for ${SERVER_HOST} yet. Run deploy-apps.yml for playground-web once."
+          if [ ! -e "/etc/nginx/sites-enabled/syslab-web.conf" ]; then
+              echo "::warning::No nginx vhost for ${SERVER_HOST} yet. Run deploy-apps.yml for syslab-web once."
           else
               sudo systemctl reload nginx
           fi
@@ -131,9 +136,9 @@ jobs:
         if: always()
         run: |
           if [ "${{ job.status }}" = "success" ]; then
-              echo "✅ Deployed playground-web → https://${SERVER_HOST}" >> "$GITHUB_STEP_SUMMARY"
+              echo "✅ Deployed SysLab web (syslab-web) → https://${SERVER_HOST}" >> "$GITHUB_STEP_SUMMARY"
           else
-              echo "❌ Deploy playground-web failed – see the job log" >> "$GITHUB_STEP_SUMMARY"
+              echo "❌ Deploy syslab-web failed – see the job log" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Notify Telegram
@@ -143,5 +148,5 @@ jobs:
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
           status: ${{ job.status }}
-          app-name: playground-web
+          app-name: syslab-web
           host: ${{ env.SERVER_HOST }}

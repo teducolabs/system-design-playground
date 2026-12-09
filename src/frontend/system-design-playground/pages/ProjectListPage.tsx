@@ -5,6 +5,7 @@ import { diagramApi, type DiagramDto } from '../services/api';
 import { parseDiagram } from '../diagram/model';
 import { TEMPLATES } from '../templates/templates';
 import { toast } from '../components/Toast';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const formatDate = (value: string) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -71,6 +72,7 @@ const ProjectCard: React.FC<{ diagram: DiagramDto; onOpen: () => void; onDelete:
 
 /** Saved diagrams list + shortcuts to create a new one or open a template */
 export const ProjectListPage: React.FC = () => {
+  useDocumentTitle('Projects');
   const navigate = useNavigate();
   const [diagrams, setDiagrams] = useState<DiagramDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);

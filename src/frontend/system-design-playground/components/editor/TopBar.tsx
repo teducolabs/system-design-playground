@@ -11,7 +11,6 @@ import {
   History,
   LogOut,
   MoreHorizontal,
-  Network,
   Pause,
   Play,
   RotateCcw,
@@ -24,6 +23,8 @@ import { SPEED_OPTIONS, useLiveSimStore } from '../../stores/useLiveSimStore';
 import { useDocumentStore, useIsDirty } from '../../stores/useDocumentStore';
 import { LOAD_PROFILES, isLoadProfileId } from '../../simulation/loadProfiles';
 import { useAuth } from '../../contexts/AuthContext';
+import { BRAND } from '../../config/brand';
+import { BrandMark, BrandWordmark } from '../BrandLogo';
 import { Divider, IconButton, Popover } from './ui';
 import { SimulationSettings } from './SimPopovers';
 
@@ -46,11 +47,9 @@ export const SimBar: React.FC<{ onExportPng: () => void; onShowEvents: () => voi
 
   return (
     <div className="flex items-center gap-1 min-w-0">
-      <Link to="/projects" className="flex items-center gap-2 pl-1.5 pr-2" title="All projects">
-        <span className="w-7 h-7 rounded-lg bg-ink flex items-center justify-center">
-          <Network className="w-4 h-4 text-white" />
-        </span>
-        <span className="text-[14px] font-bold text-ink tracking-tight hidden xl:inline">SystemPlay</span>
+      <Link to="/projects" className="flex items-center gap-2 pl-1.5 pr-2" title="All projects" aria-label={`${BRAND.name} – all projects`}>
+        <BrandMark />
+        <BrandWordmark className="text-[14px] hidden xl:inline" />
       </Link>
       <Divider />
       <button

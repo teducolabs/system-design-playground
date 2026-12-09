@@ -1,4 +1,4 @@
-# System Design Playground – Backend API
+# SysLab – Backend API
 
 .NET 10 Minimal API following Clean Architecture. It handles accounts and persistence of diagrams and versions.
 The simulation itself runs in the browser – see [ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
@@ -45,7 +45,8 @@ Ready-made requests for each endpoint group live in [`http/`](http/) (`auth.http
 |---|---|
 | `ConnectionStrings:DefaultConnection` | PostgreSQL connection string |
 | `JwtSettings:SecretKey` | ≥ 32 chars; the API refuses to start outside Development with a placeholder |
-| `JwtSettings:Issuer`, `Audience`, `ExpirationMinutes` | Token settings |
+| `JwtSettings:Issuer`, `Audience`, `ExpirationMinutes` | Token settings (`SysLab` / `SysLabClient`). Changing Issuer/Audience or the key signs out every user |
+| `Cors:AllowedOrigins` | Comma-separated origins allowed to call the API (localhost dev servers, `https://syslab.tedu.com.vn`). Env var: `Cors__AllowedOrigins` |
 
 In production every secret is supplied through environment variables (`JwtSettings__SecretKey`, …) – see the
 Deployment section of the [root README](../../README.md).

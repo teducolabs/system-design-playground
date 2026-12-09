@@ -1,5 +1,5 @@
 {
-  "name": "SystemPlay Architecture Designer",
-  "description": "A high-fidelity system design tool featuring a dark-themed UI, component library, and property configuration panel using React and Tailwind CSS.",
+  "name": "SysLab by TEDU",
+  "description": "Explore. Experiment. Engineer. A free engineering playground for learning system design, software architecture, and engineering concepts.",
   "requestFramePermissions": []
 }

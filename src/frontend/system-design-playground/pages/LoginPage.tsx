@@ -1,6 +1,8 @@
 import React, { useState, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { BRAND } from '../config/brand';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 /**
  * Login Page - sign-in screen
@@ -12,6 +14,7 @@ export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  useDocumentTitle('Sign in');
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -39,14 +42,24 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-8 bg-brand-navy px-4 py-10">
+      {/* Brand */}
+      <div className="flex flex-col items-center text-center">
+        <img
+          src={BRAND.assets.logo}
+          alt={`${BRAND.name} – ${BRAND.tagline}`}
+          className="w-[300px] sm:w-[360px] h-auto"
+          width={1200}
+          height={443}
+        />
+        <p className="mt-2 max-w-md text-[14px] leading-relaxed text-slate-300">{BRAND.description}</p>
+      </div>
+
       <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
         {/* Header */}
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">
-            System Design Playground
-          </h1>
-          <p className="text-gray-600">Sign in to continue</p>
+          <h1 className="text-2xl font-bold text-gray-800 mb-2">Sign in to {BRAND.name}</h1>
+          <p className="text-gray-600">Continue to your projects</p>
         </div>
 
         {/* Login Form */}
@@ -134,6 +147,10 @@ export const LoginPage: React.FC = () => {
           </button>
         </form>
       </div>
+
+      <p className="text-[12px] text-slate-400">
+        {BRAND.fullName} · Part of the {BRAND.parent} developer education ecosystem
+      </p>
     </div>
   );
 };

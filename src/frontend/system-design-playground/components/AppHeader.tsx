@@ -1,7 +1,9 @@
 import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, Network } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { BRAND } from '../config/brand';
+import { BrandMark, BrandWordmark } from './BrandLogo';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `h-8 inline-flex items-center px-3 rounded-lg text-[13px] font-medium transition-colors ${
@@ -15,11 +17,9 @@ export const AppHeader: React.FC = () => {
 
   return (
     <header className="h-14 shrink-0 bg-white border-b border-border flex items-center gap-4 px-6">
-      <Link to="/projects" className="flex items-center gap-2">
-        <span className="w-7 h-7 rounded-lg bg-ink flex items-center justify-center">
-          <Network className="w-4 h-4 text-white" />
-        </span>
-        <span className="text-[15px] font-bold text-ink tracking-tight">SystemPlay</span>
+      <Link to="/projects" className="flex items-center gap-2" aria-label={`${BRAND.name} – all projects`}>
+        <BrandMark />
+        <BrandWordmark className="text-[15px]" />
       </Link>
       <nav className="flex items-center gap-1">
         <NavLink to="/projects" className={navClass}>

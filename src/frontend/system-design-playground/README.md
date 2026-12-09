@@ -1,6 +1,7 @@
-# System Design Playground – Frontend
+# SysLab – Frontend
 
 Light-themed architecture diagram editor + load simulation running in the browser.
+Brand name, tagline, URL and logo paths live in `config/brand.ts`; see [docs/BRANDING.md](../../../docs/BRANDING.md).
 
 ```bash
 npm install
@@ -20,6 +21,7 @@ npm run build
 | `stores/useLiveSimStore.ts` | Simulation state, injected faults, zone outage, open template |
 | `stores/useDocumentStore.ts` | Open diagram (id, name), Save / Save version / restore, localStorage draft |
 | `components/editor/` | Canvas, node cards, request/response edges, library, properties panel, control bar, charts, dialogs |
+| `config/brand.ts`, `components/BrandLogo.tsx` | Brand constants and the logo mark / wordmark components |
 | `utils/exportK6.ts` | Generates a k6 script from traffic sources – see `docs/K6_EXPORT_FEATURE.md` |
 
 Data format: `docs/DATA_STRUCTURE.md`. Endpoint: `docs/API_DOCUMENTATION.md`.

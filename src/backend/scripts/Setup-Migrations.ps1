@@ -2,7 +2,7 @@
 # Run these from the backend root directory
 
 Write-Host "╔════════════════════════════════════════════════════════════════╗" -ForegroundColor Cyan
-Write-Host "║        System Design Playground - Migration Scripts           ║" -ForegroundColor Cyan
+Write-Host "║                 SysLab - Migration Scripts                     ║" -ForegroundColor Cyan
 Write-Host "╚════════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
 Write-Host ""
 

@@ -1,4 +1,4 @@
-# System Design Playground – Architecture
+# SysLab – Architecture
 
 ## Overview
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { SCRATCH_STORAGE_KEY } from '../stores/useDocumentStore';
 import { toast } from '../components/Toast';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const Row: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
   <div className="flex items-center justify-between py-2.5 border-b border-border last:border-0">
@@ -12,6 +13,7 @@ const Row: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value
 
 /** Account info (read-only) and local data cleanup */
 export const SettingsPage: React.FC = () => {
+  useDocumentTitle('Settings');
   const { user } = useAuth();
   const [hasDraft, setHasDraft] = useState(() => localStorage.getItem(SCRATCH_STORAGE_KEY) !== null);
 

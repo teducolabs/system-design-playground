@@ -69,4 +69,4 @@ Policies registered in `Program.cs`:
 ## Production checklist
 
 - Set `JwtSettings:SecretKey` and the connection string via environment variables or a secret store.
-- Keep HTTPS on and restrict CORS origins (`Program.cs`) to the deployed frontend.
+- Keep HTTPS on and restrict CORS origins (`Cors:AllowedOrigins` in `appsettings.json`, or the `Cors__AllowedOrigins` environment variable) to the deployed frontend.

@@ -1,4 +1,4 @@
-# System Design Playground Project Standards
+# SysLab (by TEDU) Project Standards
 ## Technologies & Languages
 - Backend: .NET 10 (C# 14+), Minimal API.
 - Frontend: React 19 (Functional Components, Hooks), TypeScript, Vite, React Flow, Zustand, Tailwind CSS (CDN).

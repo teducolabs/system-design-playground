@@ -1,10 +1,23 @@
-# System Design Playground
+<p align="center">
+  <img src="src/frontend/system-design-playground/public/brand/syslab-logo.png" alt="SysLab – Explore. Experiment. Engineer." width="480" />
+</p>
 
-An interactive whiteboard for learning system design. Draw an architecture from real cloud and open-source
-components, press **Run**, and watch it handle load in real time: requests and responses flowing over every
-connection, CPU / memory / queue depth per node, p50/p95/p99 latency, errors, crashes and auto-restarts.
+# SysLab by TEDU
 
-**Live:** https://playground.tedu.com.vn
+**Explore. Experiment. Engineer.**
+
+SysLab is a free engineering playground for developers to explore, experiment with, and learn system design,
+software architecture, and engineering concepts. It is part of the [TEDU](https://tedu.com.vn) developer education
+ecosystem and supports hands-on practice for the TEDU-70 System Design course.
+
+Draw an architecture from real cloud and open-source components, press **Run**, and watch it handle load in real
+time: requests and responses flowing over every connection, CPU / memory / queue depth per node, p50/p95/p99
+latency, errors, crashes and auto-restarts.
+
+**Live:** https://syslab.tedu.com.vn
+
+> SysLab was previously called *System Design Playground*. The repository, the frontend folder and the .NET
+> solution / namespaces still carry the old name; see [docs/BRANDING.md](docs/BRANDING.md).
 
 ## Features
 
@@ -61,6 +74,8 @@ npm run dev          # http://localhost:3000
 ```
 
 The API base URL comes from `VITE_API_BASE_URL` (`.env.development` points at `http://localhost:5209`).
+`VITE_PUBLIC_SITE_URL` is the site's own public origin, used for canonical and Open Graph URLs
+(`http://localhost:3000` in development, `https://syslab.tedu.com.vn` in production).
 All pages require signing in. There is no sign-up endpoint and no seeded account, so users have to be created directly in the database (ASP.NET Identity tables).
 
 ### 3. Tests
@@ -74,8 +89,8 @@ cd src/frontend/system-design-playground && npm test && npx tsc --noEmit
 
 | App | URL | Workflow |
 |---|---|---|
-| Frontend (static SPA) | https://playground.tedu.com.vn | `.github/workflows/deploy-playground-web.yml` |
-| API (systemd service, port 5070) | https://playground-api.tedu.com.vn | `.github/workflows/deploy-playground-api.yml` |
+| Frontend (static SPA) | https://syslab.tedu.com.vn | `.github/workflows/deploy-syslab-web.yml` |
+| API (systemd service, port 5070) | https://api-syslab.tedu.com.vn | `.github/workflows/deploy-syslab-api.yml` |
 
 - **CI** (`ci.yml`) builds and tests both apps on GitHub-hosted runners for every pull request and feature-branch push.
 - **CD** runs on push to `master` (only when the relevant paths change) on the self-hosted runner `tedu-prod`,
@@ -83,16 +98,22 @@ cd src/frontend/system-design-playground && npm test && npx tsc --noEmit
   `/var/www/<app>/releases/`, switches the `current` symlink and (for the API) restarts the service and checks
   `/health`, rolling back if it fails.
 - **Infrastructure** – nginx vhosts, SSL, the systemd unit, the PostgreSQL database and all runtime secrets are
-  managed in the separate Ansible repository `server-infrastructure-iac` (apps `playground-api` and `playground-web`).
+  managed in the separate Ansible repository `server-infrastructure-iac` (apps `syslab-api` and `syslab-web`).
   Secrets live in Ansible Vault and reach the API as environment variables; none are stored in GitHub.
 - **Optional GitHub secrets**: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` for deploy notifications.
-  **Optional repository variable**: `VITE_API_BASE_URL` to override the API URL baked into the frontend build.
+  **Optional repository variables**: `VITE_API_BASE_URL` and `VITE_PUBLIC_SITE_URL` to override the API URL and the
+  public site URL baked into the frontend build.
+- **CORS**: the API reads its allowed origins from `Cors:AllowedOrigins` (comma-separated, in `appsettings.json`);
+  override it on the server with the `Cors__AllowedOrigins` environment variable.
+- **First production deploy** (DNS, Ansible, order of steps): see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Documentation
 
 | Doc | Contents |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the editor, simulation engine and backend fit together |
+| [docs/BRANDING.md](docs/BRANDING.md) | SysLab brand identity, colours, logo assets and where they are used |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | First production deploy: DNS, Ansible, workflows, verification |
 | [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | REST endpoints and payloads |
 | [docs/DATA_STRUCTURE.md](docs/DATA_STRUCTURE.md) | Database tables and the schema v2 diagram format |
 | [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) | JWT auth, roles and ownership rules |

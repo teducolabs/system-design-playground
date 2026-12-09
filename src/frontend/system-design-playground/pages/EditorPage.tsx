@@ -15,6 +15,7 @@ import { useDiagramStore, useSelectedNode } from '../stores/useDiagramStore';
 import { useLiveSimStore } from '../stores/useLiveSimStore';
 import { startScratchAutosave, useDocumentStore } from '../stores/useDocumentStore';
 import { useLiveSimulationSync } from '../hooks/useLiveSimulationSync';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { parseDiagram } from '../diagram/model';
 import { runHeadless } from '../diagram/compare';
 import { findTemplate } from '../templates/templates';
@@ -43,6 +44,8 @@ function download(content: string, filename: string, type: string) {
 const requestFitView = () => useLiveSimStore.setState((s) => ({ viewRequest: s.viewRequest + 1 }));
 
 const EditorLayout: React.FC = () => {
+  const diagramName = useDocumentStore((s) => s.name);
+  useDocumentTitle(diagramName || 'Editor');
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const idParam = searchParams.get('id');

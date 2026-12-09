@@ -1,25 +1,28 @@
 # =============================================================================
-# Deploy "playground-api" (https://playground-api.tedu.com.vn)
+# Deploy SysLab API – app id "syslab-api" (https://api-syslab.tedu.com.vn)
+# The app id, APP_DIR, service and artifact names must match the Ansible
+# inventory (server-infrastructure-iac, group_vars/production.yml).
 # -----------------------------------------------------------------------------
-# Assumptions (managed by server-infrastructure-iac, app `playground-api` in
+# Assumptions (managed by server-infrastructure-iac, app `syslab-api` in
 # group_vars/production.yml):
 #   1. The self-hosted runner (labels self-hosted, linux, tedu-prod) runs ON the
 #      production server as user `deploy`, which owns /var/www/* and has
 #      passwordless sudo. No SSH is involved.
-#   2. systemd unit `playground-api` runs `dotnet SystemDesign.Api.dll` from
+#   2. systemd unit `syslab-api` runs `dotnet SystemDesign.Api.dll` from
 #      APP_DIR/current on 127.0.0.1:5070; nginx proxies the domain to it.
 #   3. Runtime configuration and secrets (connection string, JWT key) live in
-#      /etc/playground-api.env, rendered from Ansible Vault.
+#      /etc/syslab-api.env, rendered from Ansible Vault.
 #      Nothing secret is stored in GitHub or in this workflow.
 #   4. The app applies EF Core migrations on startup.
 #
 # First deploy: the service does not exist yet, so this workflow only stages
 # the artifact in /tmp/artifacts and stops. Then run on the server repo:
-#   ansible-playbook playbooks/deploy-apps.yml -e '{"target_apps":["playground-api"]}'
-# which creates the DB, env file, systemd unit, nginx vhost and SSL cert.
+#   ansible-playbook playbooks/deploy-apps.yml -e '{"target_apps":["syslab-api"]}'
+# which creates the env file, systemd unit, nginx vhost and SSL cert. Create the
+# database first with: ansible-playbook playbooks/setup-server.yml --tags postgres
 # Every later push to master deploys automatically.
 # =============================================================================
-name: Deploy playground-api
+name: Deploy syslab-api
 
 on:
   push:
@@ -27,11 +30,11 @@ on:
     paths:
       - "src/backend/**"
       - "src/shared/**"
-      - ".github/workflows/deploy-playground-api.yml"
+      - ".github/workflows/deploy-syslab-api.yml"
   workflow_dispatch:
 
 concurrency:
-  group: deploy-playground-api
+  group: deploy-syslab-api
   cancel-in-progress: false
 
 permissions:
@@ -46,12 +49,12 @@ env:
   ENTRY_DLL: SystemDesign.Api.dll
   PUBLISH_DIR: publish
 
-  ARTIFACT_NAME: playground-api.zip
+  ARTIFACT_NAME: syslab-api.zip
   ARTIFACT_STAGE_DIR: /tmp/artifacts
 
-  SERVER_HOST: playground-api.tedu.com.vn
-  APP_DIR: /var/www/playground-api
-  SERVICE_NAME: playground-api
+  SERVER_HOST: api-syslab.tedu.com.vn
+  APP_DIR: /var/www/syslab-api
+  SERVICE_NAME: syslab-api
   APP_PORT: "5070"
 
 jobs:
@@ -110,7 +113,7 @@ jobs:
 
           # 2) First deploy: the service is created by Ansible, not by this workflow.
           if ! systemctl list-unit-files "${SERVICE_NAME}.service" --no-legend --no-pager 2>/dev/null | grep -q "^${SERVICE_NAME}.service"; then
-              echo "::warning::Service ${SERVICE_NAME} does not exist yet. Artifact staged; run deploy-apps.yml for playground-api, then re-run this workflow."
+              echo "::warning::Service ${SERVICE_NAME} does not exist yet. Artifact staged; run deploy-apps.yml for syslab-api, then re-run this workflow."
               exit 0
           fi
 
