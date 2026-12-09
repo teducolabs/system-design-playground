@@ -92,10 +92,9 @@ responses never contain exception text, SQL or stack traces.
 | Created / updated timestamps | Raw IP addresses (Redis keys hold a hash and expire within 48 hours) |
 | | Cookies, analytics, tracking |
 
-nginx logs for both SysLab vhosts are anonymized (`anonymize_logs: true` in `server-infrastructure-iac`): access
-logs keep only the /24 (IPv4) or /48 (IPv6) network, the path without query string and no referrer. They live in
-`/var/log/nginx/sites/<site>/` and are kept 14 days (`log_retention_days`). Error logs cannot be reformatted by nginx
-and contain the client IP, so they get the same 14-day retention.
+nginx logs for both SysLab sites are anonymized (configured in the infrastructure repository): access logs keep only
+the /24 (IPv4) or /48 (IPv6) network, the path without query string and no referrer, and are kept 14 days. Error
+logs cannot be reformatted by nginx and contain the client IP, so they get the same 14-day retention.
 
 ## CORS and headers
 

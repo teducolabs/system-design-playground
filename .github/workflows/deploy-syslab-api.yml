@@ -1,26 +1,15 @@
 # =============================================================================
-# Deploy SysLab API – app id "syslab-api" (https://api-syslab.tedu.com.vn)
-# The app id, APP_DIR, service and artifact names must match the Ansible
-# inventory (server-infrastructure-iac, group_vars/production.yml).
+# Deploy SysLab API (https://api-syslab.tedu.com.vn)
 # -----------------------------------------------------------------------------
-# Assumptions (managed by server-infrastructure-iac, app `syslab-api` in
-# group_vars/production.yml):
-#   1. The self-hosted runner (labels self-hosted, linux, tedu-prod) runs ON the
-#      production server as user `deploy`, which owns /var/www/* and has
-#      passwordless sudo. No SSH is involved.
-#   2. systemd unit `syslab-api` runs `dotnet SystemDesign.Api.dll` from
-#      APP_DIR/current on 127.0.0.1:5070; nginx proxies the domain to it.
-#   3. Runtime configuration and secrets (PostgreSQL and Redis connection
-#      strings) live in /etc/syslab-api.env, rendered from Ansible Vault.
-#      Nothing secret is stored in GitHub or in this workflow.
-#   4. The app applies EF Core migrations on startup.
+# 1. build   – GitHub-hosted runner: restore, build, test, publish, zip. No secrets.
+# 2. deploy  – waits for a reviewer to approve the `production` environment, then
+#              runs on the dedicated self-hosted runner `syslab-deploy`. It only
+#              downloads the artifact and hands it to the server's release script
+#              (no checkout, no build, no secrets on the server side of this repo).
+# 3. notify  – optional Telegram message (repository secrets TELEGRAM_*).
 #
-# First deploy: the service does not exist yet, so this workflow only stages
-# the artifact in /tmp/artifacts and stops. Then run on the server repo:
-#   ansible-playbook playbooks/deploy-apps.yml -e '{"target_apps":["syslab-api"]}'
-# which creates the env file, systemd unit, nginx vhost and SSL cert. Create the
-# database first with: ansible-playbook playbooks/setup-server.yml --tags postgres
-# Every later push to master deploys automatically.
+# Server setup (runner, release script, service, env file, database) is managed
+# in the private infrastructure repository. See docs/DEPLOYMENT.md.
 # =============================================================================
 name: Deploy syslab-api
 
@@ -29,7 +18,6 @@ on:
     branches: [master]
     paths:
       - "src/backend/**"
-      - "src/shared/**"
       - ".github/workflows/deploy-syslab-api.yml"
   workflow_dispatch:
 
@@ -43,144 +31,97 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
-
-  SOLUTION_PATH: SystemDesignPlayground.sln
-  PROJECT_PATH: SystemDesign.Api/SystemDesign.Api.csproj
-  ENTRY_DLL: SystemDesign.Api.dll
-  PUBLISH_DIR: publish
-
-  ARTIFACT_NAME: syslab-api.zip
-  ARTIFACT_STAGE_DIR: /tmp/artifacts
-
-  SERVER_HOST: api-syslab.tedu.com.vn
-  APP_DIR: /var/www/syslab-api
-  SERVICE_NAME: syslab-api
-  APP_PORT: "5070"
+  APP: syslab-api
+  PUBLIC_URL: https://api-syslab.tedu.com.vn
 
 jobs:
-  deploy:
-    runs-on: [self-hosted, linux, tedu-prod]
-    timeout-minutes: 30
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: src/backend
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
 
       - name: Restore
-        run: dotnet restore "$SOLUTION_PATH"
+        run: dotnet restore SystemDesignPlayground.sln
 
       - name: Build
-        run: dotnet build "$SOLUTION_PATH" -c Release --no-restore
+        run: dotnet build SystemDesignPlayground.sln -c Release --no-restore
 
       - name: Test
-        run: dotnet test "$SOLUTION_PATH" -c Release --no-build
+        run: dotnet test SystemDesignPlayground.sln -c Release --no-build
 
-      - name: Publish
+      - name: Publish and package
         run: |
           set -e
-          rm -rf "${PUBLISH_DIR}"
-          dotnet publish "${PROJECT_PATH}" -c Release -o "${PUBLISH_DIR}" --no-build
-          # IIS leftovers are not needed behind nginx
-          rm -f "${PUBLISH_DIR}/web.config"
-          test -f "${PUBLISH_DIR}/${ENTRY_DLL}" || { echo "ERROR: ${ENTRY_DLL} missing from publish output"; exit 1; }
+          dotnet publish SystemDesign.Api/SystemDesign.Api.csproj -c Release -o publish --no-build
+          rm -f publish/web.config
+          test -f publish/SystemDesign.Api.dll
+          (cd publish && zip -r -q "../${APP}.zip" .)
 
-      - name: Package
-        run: |
-          set -e
-          rm -f "${ARTIFACT_NAME}"
-          (cd "${PUBLISH_DIR}" && zip -r -q "../${ARTIFACT_NAME}" .)
-          test -f "${ARTIFACT_NAME}"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.SERVICE_NAME }}-${{ github.run_number }}
-          path: src/backend/${{ env.ARTIFACT_NAME }}
+          name: ${{ env.APP }}
+          path: src/backend/${{ env.APP }}.zip
           retention-days: 7
           if-no-files-found: error
 
-      - name: Deploy
-        run: |
-          set -e
-
-          # 1) Always stage the artifact so Ansible (deploy-apps.yml) can pick it up.
-          sudo mkdir -p "${ARTIFACT_STAGE_DIR}"
-          sudo cp -f "${ARTIFACT_NAME}" "${ARTIFACT_STAGE_DIR}/${ARTIFACT_NAME}"
-          echo "Artifact staged -> ${ARTIFACT_STAGE_DIR}/${ARTIFACT_NAME}"
-
-          # 2) First deploy: the service is created by Ansible, not by this workflow.
-          if ! systemctl list-unit-files "${SERVICE_NAME}.service" --no-legend --no-pager 2>/dev/null | grep -q "^${SERVICE_NAME}.service"; then
-              echo "::warning::Service ${SERVICE_NAME} does not exist yet. Artifact staged; run deploy-apps.yml for syslab-api, then re-run this workflow."
-              exit 0
-          fi
-
-          # 3) New release directory + atomic switch of the `current` symlink.
-          RELEASES_DIR="${APP_DIR}/releases"
-          RELEASE_ID="$(date +%Y%m%d%H%M%S)-${GITHUB_RUN_NUMBER}"
-          RELEASE_DIR="${RELEASES_DIR}/${RELEASE_ID}"
-          PREVIOUS="$(readlink -f "${APP_DIR}/current" || true)"
-
-          sudo mkdir -p "${RELEASE_DIR}"
-          sudo unzip -o -q "${ARTIFACT_STAGE_DIR}/${ARTIFACT_NAME}" -d "${RELEASE_DIR}"
-          test -f "${RELEASE_DIR}/${ENTRY_DLL}" || { echo "ERROR: ${ENTRY_DLL} missing in ${RELEASE_DIR}"; exit 1; }
-          sudo chown -R deploy:deploy "${RELEASE_DIR}"
-
-          sudo ln -sfnT "${RELEASE_DIR}" "${APP_DIR}/current"
-          sudo systemctl restart "${SERVICE_NAME}"
-
-          # 4) Health check: service active and the API answers on its local port.
-          ok=0
-          for i in $(seq 1 20); do
-              if sudo systemctl is-active --quiet "${SERVICE_NAME}" \
-                 && curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:${APP_PORT}/health"; then
-                  ok=1; break
-              fi
-              sleep 3
-          done
-
-          if [ "${ok}" != "1" ]; then
-              echo "ERROR: ${SERVICE_NAME} is not healthy after restart."
-              sudo systemctl status "${SERVICE_NAME}" --no-pager -l || true
-              sudo journalctl -u "${SERVICE_NAME}" -n 80 --no-pager || true
-              if [ -n "${PREVIOUS}" ] && [ -d "${PREVIOUS}" ]; then
-                  echo "Rolling back to ${PREVIOUS}"
-                  sudo ln -sfnT "${PREVIOUS}" "${APP_DIR}/current"
-                  sudo systemctl restart "${SERVICE_NAME}" || true
-              fi
-              exit 1
-          fi
-          echo "${SERVICE_NAME} is healthy. Current release: ${RELEASE_ID}"
-
-          # 5) Keep the 5 most recent releases.
-          ls -1dt "${RELEASES_DIR}"/*/ 2>/dev/null | tail -n +6 | while read -r old; do
-              echo "Removing old release: ${old}"
-              sudo rm -rf "${old}"
-          done
-
-      - name: Cleanup workspace build output
-        if: always()
-        run: |
-          rm -rf "${PUBLISH_DIR}" || true
-          rm -f "${ARTIFACT_NAME}" || true
-
-      - name: Report result
-        if: always()
-        run: |
-          if [ "${{ job.status }}" = "success" ]; then
-              echo "✅ Deployed ${SERVICE_NAME} → https://${SERVER_HOST}" >> "$GITHUB_STEP_SUMMARY"
-          else
-              echo "❌ Deploy ${SERVICE_NAME} failed – see the job log" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Notify Telegram
-        if: always()
+      - name: Ask for approval
         uses: ./.github/actions/notify-telegram
         with:
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
-          status: ${{ job.status }}
-          app-name: ${{ env.SERVICE_NAME }}
-          host: ${{ env.SERVER_HOST }}
+          status: awaiting
+          app-name: ${{ env.APP }}
+          host: ${{ env.PUBLIC_URL }}
+
+  deploy:
+    name: Deploy (needs approval)
+    needs: build
+    runs-on: [self-hosted, syslab-deploy]
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ env.PUBLIC_URL }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.APP }}
+          path: ${{ runner.temp }}/${{ env.APP }}
+
+      - name: Release
+        run: sudo -n "/usr/local/sbin/syslab-release" "${APP}" < "${RUNNER_TEMP}/${APP}/${APP}.zip"
+
+      - name: Clean up
+        if: always()
+        run: rm -rf "${RUNNER_TEMP:?}/${APP}"
+
+  notify:
+    name: Notify
+    needs: [build, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions
+
+      - name: Summary
+        run: |
+          echo "${APP}: build ${{ needs.build.result }}, deploy ${{ needs.deploy.result }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: ./.github/actions/notify-telegram
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          status: ${{ needs.deploy.result == 'success' && 'success' || (needs.build.result == 'failure' || needs.deploy.result == 'failure') && 'failure' || 'cancelled' }}
+          app-name: ${{ env.APP }}
+          host: ${{ env.PUBLIC_URL }}

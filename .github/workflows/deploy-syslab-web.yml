@@ -1,19 +1,16 @@
 # =============================================================================
-# Deploy SysLab web – app id "syslab-web" (https://syslab.tedu.com.vn)
+# Deploy SysLab web (https://syslab.tedu.com.vn): static React/Vite SPA
 # -----------------------------------------------------------------------------
-# Static React/Vite SPA. nginx serves APP_DIR/current directly (try_files ->
-# index.html); there is no systemd service. The nginx vhost and SSL cert are
-# managed by server-infrastructure-iac (app `syslab-web`). The app id,
-# APP_DIR and artifact names must match the Ansible inventory.
+# 1. build   – GitHub-hosted runner: install, type-check, test, build, zip. No secrets.
+#              The API URL and public site URL are baked in at build time from the
+#              repository variables VITE_API_BASE_URL / VITE_PUBLIC_SITE_URL when
+#              set, otherwise from .env.production.
+# 2. deploy  – waits for a reviewer to approve the `production` environment, then
+#              runs on the dedicated self-hosted runner `syslab-deploy` and hands the
+#              artifact to the server's release script.
+# 3. notify  – optional Telegram message (repository secrets TELEGRAM_*).
+#
 # See docs/DEPLOYMENT.md.
-#
-# The API URL and the public site URL (canonical / Open Graph) are baked in at
-# build time. They come from the repository variables VITE_API_BASE_URL and
-# VITE_PUBLIC_SITE_URL when set, otherwise from .env.production.
-#
-# First deploy: run on the server repo
-#   ansible-playbook playbooks/deploy-apps.yml -e '{"target_apps":["syslab-web"]}'
-# once to create the vhost + cert (the workflow stages the artifact it needs).
 # =============================================================================
 name: Deploy syslab-web
 
@@ -34,26 +31,25 @@ permissions:
   contents: read
 
 env:
-  WORKDIR: src/frontend/system-design-playground
-  DIST_DIR: dist
-
-  ARTIFACT_NAME: syslab-web.zip
-  ARTIFACT_STAGE_DIR: /tmp/artifacts
-
-  SERVER_HOST: syslab.tedu.com.vn
-  APP_DIR: /var/www/syslab-web
+  APP: syslab-web
+  PUBLIC_URL: https://syslab.tedu.com.vn
 
 jobs:
-  deploy:
-    runs-on: [self-hosted, linux, tedu-prod]
-    timeout-minutes: 30
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: src/frontend/system-design-playground
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: src/frontend/system-design-playground/package-lock.json
 
       - name: Install
         run: npm ci
@@ -64,89 +60,76 @@ jobs:
       - name: Test
         run: npm test
 
-      - name: Build
+      - name: Build and package
         env:
-          # Empty repo variable => Vite falls back to .env.production
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           VITE_PUBLIC_SITE_URL: ${{ vars.VITE_PUBLIC_SITE_URL }}
         run: |
           set -e
+          # Empty repository variable => Vite falls back to .env.production
           [ -n "${VITE_API_BASE_URL}" ] || unset VITE_API_BASE_URL
           [ -n "${VITE_PUBLIC_SITE_URL}" ] || unset VITE_PUBLIC_SITE_URL
-          rm -rf "${DIST_DIR}"
           npm run build
-          rm -f "${DIST_DIR}/web.config"
-          test -f "${DIST_DIR}/index.html" || { echo "ERROR: ${DIST_DIR}/index.html missing after build"; exit 1; }
+          rm -f dist/web.config
+          test -f dist/index.html
+          (cd dist && zip -r -q "../${APP}.zip" .)
 
-      - name: Package
-        run: |
-          set -e
-          rm -f "${ARTIFACT_NAME}"
-          (cd "${DIST_DIR}" && zip -r -q "../${ARTIFACT_NAME}" .)
-          test -f "${ARTIFACT_NAME}"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: syslab-web-${{ github.run_number }}
-          path: ${{ env.WORKDIR }}/${{ env.ARTIFACT_NAME }}
+          name: ${{ env.APP }}
+          path: src/frontend/system-design-playground/${{ env.APP }}.zip
           retention-days: 7
           if-no-files-found: error
 
-      - name: Deploy
-        run: |
-          set -e
-
-          # 1) Stage the artifact for Ansible (deploy-apps.yml).
-          sudo mkdir -p "${ARTIFACT_STAGE_DIR}"
-          sudo cp -f "${ARTIFACT_NAME}" "${ARTIFACT_STAGE_DIR}/${ARTIFACT_NAME}"
-
-          # 2) New release + atomic switch of `current`.
-          RELEASES_DIR="${APP_DIR}/releases"
-          RELEASE_ID="$(date +%Y%m%d%H%M%S)-${GITHUB_RUN_NUMBER}"
-          RELEASE_DIR="${RELEASES_DIR}/${RELEASE_ID}"
-
-          sudo mkdir -p "${RELEASE_DIR}"
-          sudo unzip -o -q "${ARTIFACT_STAGE_DIR}/${ARTIFACT_NAME}" -d "${RELEASE_DIR}"
-          test -f "${RELEASE_DIR}/index.html" || { echo "ERROR: index.html missing in ${RELEASE_DIR}"; exit 1; }
-          sudo chmod -R a+rX "${RELEASE_DIR}"
-
-          sudo ln -sfnT "${RELEASE_DIR}" "${APP_DIR}/current"
-          echo "Current release: ${RELEASE_ID}"
-
-          if [ ! -e "/etc/nginx/sites-enabled/syslab-web.conf" ]; then
-              echo "::warning::No nginx vhost for ${SERVER_HOST} yet. Run deploy-apps.yml for syslab-web once."
-          else
-              sudo systemctl reload nginx
-          fi
-
-          # 3) Keep the 5 most recent releases.
-          ls -1dt "${RELEASES_DIR}"/*/ 2>/dev/null | tail -n +6 | while read -r old; do
-              echo "Removing old release: ${old}"
-              sudo rm -rf "${old}"
-          done
-
-      - name: Cleanup workspace build output
-        if: always()
-        run: |
-          rm -rf "${DIST_DIR}" || true
-          rm -f "${ARTIFACT_NAME}" || true
-
-      - name: Report result
-        if: always()
-        run: |
-          if [ "${{ job.status }}" = "success" ]; then
-              echo "✅ Deployed SysLab web (syslab-web) → https://${SERVER_HOST}" >> "$GITHUB_STEP_SUMMARY"
-          else
-              echo "❌ Deploy syslab-web failed – see the job log" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Notify Telegram
-        if: always()
+      - name: Ask for approval
         uses: ./.github/actions/notify-telegram
         with:
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
-          status: ${{ job.status }}
-          app-name: syslab-web
-          host: ${{ env.SERVER_HOST }}
+          status: awaiting
+          app-name: ${{ env.APP }}
+          host: ${{ env.PUBLIC_URL }}
+
+  deploy:
+    name: Deploy (needs approval)
+    needs: build
+    runs-on: [self-hosted, syslab-deploy]
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ env.PUBLIC_URL }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.APP }}
+          path: ${{ runner.temp }}/${{ env.APP }}
+
+      - name: Release
+        run: sudo -n "/usr/local/sbin/syslab-release" "${APP}" < "${RUNNER_TEMP}/${APP}/${APP}.zip"
+
+      - name: Clean up
+        if: always()
+        run: rm -rf "${RUNNER_TEMP:?}/${APP}"
+
+  notify:
+    name: Notify
+    needs: [build, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions
+
+      - name: Summary
+        run: |
+          echo "${APP}: build ${{ needs.build.result }}, deploy ${{ needs.deploy.result }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: ./.github/actions/notify-telegram
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          status: ${{ needs.deploy.result == 'success' && 'success' || (needs.build.result == 'failure' || needs.deploy.result == 'failure') && 'failure' || 'cancelled' }}
+          app-name: ${{ env.APP }}
+          host: ${{ env.PUBLIC_URL }}

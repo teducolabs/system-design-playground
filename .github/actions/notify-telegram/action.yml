@@ -9,7 +9,7 @@ inputs:
     description: Telegram chat id (secrets.TELEGRAM_CHAT_ID)
     required: false
   status:
-    description: job.status of the calling job
+    description: success | failure | cancelled | awaiting (build passed, deploy waits for approval)
     required: true
   app-name:
     description: App name shown in the message
@@ -45,6 +45,7 @@ runs:
         case "${JOB_STATUS}" in
             success)   ICON="✅"; TITLE="DEPLOY SUCCESS"   ;;
             cancelled) ICON="⚪"; TITLE="DEPLOY CANCELLED" ;;
+            awaiting)  ICON="⏳"; TITLE="BUILD OK - WAITING FOR DEPLOY APPROVAL" ;;
             *)         ICON="❌"; TITLE="DEPLOY FAILED"    ;;
         esac
 

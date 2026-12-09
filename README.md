@@ -47,7 +47,7 @@ src/
   backend/                             .NET solution (Api, Application, Domain, Infrastructure, Tests)
   shared/catalog/                      Component kinds + catalog JSON shared by frontend and backend
 docs/                                  Architecture, API, data format, guest access, k6 export
-.github/workflows/                     CI and deploy pipelines
+.github/workflows/                     Deploy pipelines (approval required)
 ```
 
 ## Getting started
@@ -90,22 +90,22 @@ cd src/frontend/system-design-playground && npm test && npx tsc --noEmit
 | App | URL | Workflow |
 |---|---|---|
 | Frontend (static SPA) | https://syslab.tedu.com.vn | `.github/workflows/deploy-syslab-web.yml` |
-| API (systemd service, port 5070) | https://api-syslab.tedu.com.vn | `.github/workflows/deploy-syslab-api.yml` |
+| API | https://api-syslab.tedu.com.vn | `.github/workflows/deploy-syslab-api.yml` |
 
-- **CI** (`ci.yml`) builds and tests both apps on GitHub-hosted runners for every pull request and feature-branch push.
-- **CD** runs on push to `master` (only when the relevant paths change) on the self-hosted runner `tedu-prod`,
-  which lives on the production server. Each deploy builds, tests, unpacks a new release under
-  `/var/www/<app>/releases/`, switches the `current` symlink and (for the API) restarts the service and checks
-  `/health`, rolling back if it fails.
-- **Infrastructure** – nginx vhosts, SSL, the systemd unit, the PostgreSQL database and all runtime secrets are
-  managed in the separate Ansible repository `server-infrastructure-iac` (apps `syslab-api` and `syslab-web`).
-  Secrets live in Ansible Vault and reach the API as environment variables; none are stored in GitHub.
-- **Optional GitHub secrets**: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` for deploy notifications.
+- **No automatic CI.** Pull requests and feature branches do not trigger any workflow.
+- **CD needs approval.** A push to `master` (or a manual run) builds and tests on a GitHub-hosted runner, then the
+  deploy job waits for a reviewer to approve the `production` environment. Only after approval does a dedicated,
+  low-privilege runner on the server hand the artifact to a release script, which switches to the new release and
+  (for the API) checks `/health`, rolling back if it fails.
+- **Infrastructure and secrets** (server, runner, database, Redis, nginx, SSL) are managed in a separate, private
+  Ansible repository. Runtime secrets reach the API as environment variables; none are stored in this repository
+  or in GitHub.
+- **Optional GitHub secrets**: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` for build/approval/deploy notifications.
   **Optional repository variables**: `VITE_API_BASE_URL` and `VITE_PUBLIC_SITE_URL` to override the API URL and the
   public site URL baked into the frontend build.
 - **CORS**: the API reads its allowed origins from `Cors:AllowedOrigins` (comma-separated, in `appsettings.json`);
   override it on the server with the `Cors__AllowedOrigins` environment variable.
-- **First production deploy** (DNS, Ansible, order of steps): see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Repository settings, approval flow and first deploy**: see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Documentation
 
@@ -113,7 +113,7 @@ cd src/frontend/system-design-playground && npm test && npx tsc --noEmit
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the editor, simulation engine and backend fit together |
 | [docs/BRANDING.md](docs/BRANDING.md) | SysLab brand identity, colours, logo assets and where they are used |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | First production deploy: DNS, Ansible, workflows, verification |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Deploy pipeline, approval flow, GitHub settings, first deploy |
 | [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | REST endpoints and payloads |
 | [docs/DATA_STRUCTURE.md](docs/DATA_STRUCTURE.md) | Database tables and the schema v2 diagram format |
 | [docs/GUEST_ACCESS.md](docs/GUEST_ACCESS.md) | Anonymous guest ids, ownership, rate limits, privacy |
