@@ -56,7 +56,7 @@ Policies registered in `Program.cs`:
 | `AdminOnly` | Caller has the `Admin` role. |
 | `AuthenticatedUser` | Any signed-in user. |
 
-`/api/resources/*` (`ResourceAuthEndpoints.cs`, `resource-auth-tests.http`) is a small demo of these policies.
+`/api/resources/*` (`ResourceAuthEndpoints.cs`, `src/backend/http/resource-auth.http`) is a small demo of these policies.
 
 ## Current coverage
 

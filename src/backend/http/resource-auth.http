@@ -1,6 +1,6 @@
 ### Resource-based Authorization Tests
 
-@baseUrl = https://localhost:7146
+@baseUrl = http://localhost:5209
 @token = 
 
 ### 1. Login to get a token

@@ -1,7 +1,7 @@
 ### System Design Playground API Testing
 ### Use the REST Client extension in VS Code
 
-@baseUrl = http://localhost:5000
+@baseUrl = http://localhost:5209
 @diagramId = 
 @scenarioId = 
 @runId = 
@@ -23,9 +23,6 @@ Content-Type: application/json
 
 ### 2. Get all diagrams
 GET {{baseUrl}}/api/diagrams
-
-### 3. Filter diagrams by user
-GET {{baseUrl}}/api/diagrams?userId=admin
 
 ### 4. Search diagrams by name
 GET {{baseUrl}}/api/diagrams?search=ecommerce

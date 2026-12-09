@@ -1,6 +1,6 @@
 ### JWT Authentication Tests
 
-@baseUrl = https://localhost:7146
+@baseUrl = http://localhost:5209
 @token = 
 
 ### 1. Login - Generate JWT Token

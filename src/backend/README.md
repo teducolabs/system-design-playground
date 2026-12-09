@@ -37,7 +37,7 @@ On startup the API applies EF Core migrations. No users are seeded.
 | `https://localhost:7074/openapi/v1.json` | OpenAPI document (Development only) |
 | `/health` | Anonymous liveness probe |
 
-The `*.http` files in `SystemDesign.Api/` contain ready-made requests for each endpoint group.
+Ready-made requests for each endpoint group live in [`http/`](http/) (`auth.http`, `diagrams.http`, `resource-auth.http`) – open them with the VS Code REST Client or Visual Studio.
 
 ## Configuration
 
