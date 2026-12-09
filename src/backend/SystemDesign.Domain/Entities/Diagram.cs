@@ -29,5 +29,5 @@ public sealed class Diagram : BaseEntity, IOwnable
     /// </summary>
     public ICollection<Scenario> Scenarios { get; set; } = new List<Scenario>();
 
-    public string OwnerId { get; set; }
+    public required string OwnerId { get; set; }
 }

@@ -26,5 +26,5 @@ public sealed record DiagramDto
     public required DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
 
-    public string OwnerId { set; get; }
+    public required string OwnerId { get; init; }
 }
