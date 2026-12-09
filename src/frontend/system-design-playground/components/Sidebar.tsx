@@ -2,8 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Search, Zap } from 'lucide-react';
 import { COMPONENTS, GROUPS, LIBRARY_DRAG_MIME, SECTIONS, getIconName, getKind, type CatalogComponent } from '../catalog';
 import { getIcon } from '../catalog/iconRegistry';
+import { TemplateList, matchesTemplate } from './TemplateList';
+import { TEMPLATES } from '../templates/templates';
 
 const ALL_GROUPS = 'all';
+const TEMPLATES_TAB = 'templates';
 
 const groupLabelById = new Map(GROUPS.map((g) => [g.id, g.label]));
 
@@ -94,15 +97,19 @@ export const Sidebar: React.FC = () => {
               {group.label} <span className="opacity-60">{groupCounts.get(group.id) ?? 0}</span>
             </button>
           ))}
+          <button type="button" className={chipClass(activeGroup === TEMPLATES_TAB)} onClick={() => setActiveGroup(TEMPLATES_TAB)}>
+            Templates <span className="opacity-60">{TEMPLATES.filter((t) => matchesTemplate(t, term)).length}</span>
+          </button>
         </div>
       </div>
 
       {/* Library List */}
       <div className="flex-1 overflow-y-auto py-2">
-        {sections.length === 0 && (
+        {activeGroup === TEMPLATES_TAB && <TemplateList searchTerm={term} />}
+        {activeGroup !== TEMPLATES_TAB && sections.length === 0 && (
           <p className="px-4 py-6 text-xs text-secondary text-center">No components match “{searchTerm}”.</p>
         )}
-        {sections.map((section) => {
+        {activeGroup !== TEMPLATES_TAB && sections.map((section) => {
           const isCollapsed = collapsed[section.id];
           return (
             <div key={section.id} className="mb-2">

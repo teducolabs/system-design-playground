@@ -47,14 +47,37 @@ export interface SimGraph {
   edges: SimEdgeInput[];
 }
 
+/** Sự cố hoặc thay đổi xảy ra tại một thời điểm mô phỏng (dùng cho template có kịch bản) */
+export type ScriptedAction = { at: number; label: string } & (
+  | { type: 'kill' | 'restore'; nodeId: string }
+  | { type: 'flushCache'; nodeId: string }
+  | { type: 'addLatency'; nodeId: string; ms: number }
+  | { type: 'clearLatency'; nodeId: string }
+  | { type: 'failZone' | 'restoreZone'; zone: ZoneId }
+  | { type: 'setLoadProfile'; profile: LoadProfileId }
+);
+
 export interface SimOptions {
   /** Cùng seed + cùng sơ đồ => cùng kết quả */
   seed: number;
   loadProfile?: LoadProfileId;
   failedZones?: ZoneId[];
+  /** Các sự cố chạy theo giờ mô phỏng, tính từ lúc bắt đầu */
+  script?: ScriptedAction[];
 }
 
-export type SimEventKind = 'crash' | 'restart' | 'fault' | 'recovered' | 'overload' | 'scaleOut' | 'scaleIn' | 'instancesReady' | 'zone' | 'scenario';
+export type SimEventKind =
+  | 'crash'
+  | 'restart'
+  | 'fault'
+  | 'recovered'
+  | 'overload'
+  | 'scaleOut'
+  | 'scaleIn'
+  | 'instancesReady'
+  | 'zone'
+  | 'scenario'
+  | 'script';
 
 export interface SimEvent {
   /** Tăng dần trong một lần chạy */

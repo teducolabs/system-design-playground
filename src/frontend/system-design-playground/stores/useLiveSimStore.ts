@@ -11,6 +11,8 @@ import type {
 } from '../simulation/types';
 import { buildSimGraph, graphKey } from '../simulation/graph';
 import { useDiagramStore } from './useDiagramStore';
+import type { ArchitectureTemplate } from '../templates/templates';
+import { buildTemplateDiagram } from '../templates/buildTemplate';
 
 /**
  * Trạng thái mô phỏng trực tiếp. Tách khỏi useDiagramStore vì snapshot đổi 10 lần mỗi giây:
@@ -44,6 +46,10 @@ interface LiveSimState {
   loadProfile: LoadProfileId;
   failedZones: ZoneId[];
   pauseOnCrash: boolean;
+  /** Template đang mở: kịch bản sự cố của nó chạy mỗi lần Run */
+  activeTemplate: ArchitectureTemplate | null;
+  /** Tăng khi cần canvas fit lại khung nhìn (sau khi nạp template) */
+  viewRequest: number;
 
   /** Bắt đầu mới từ sơ đồ hiện tại, hoặc chạy tiếp nếu đang tạm dừng */
   play: () => void;
@@ -60,6 +66,10 @@ interface LiveSimState {
   markEventsRead: () => void;
   /** Gửi sơ đồ hiện tại cho worker nếu có thay đổi ảnh hưởng mô phỏng */
   resync: () => void;
+  /** Dừng mô phỏng, thay sơ đồ bằng template và đặt kịch bản tải của nó */
+  loadTemplate: (template: ArchitectureTemplate) => void;
+  /** Bỏ template đang mở (sơ đồ giữ nguyên, kịch bản sự cố không chạy nữa) */
+  dismissTemplate: () => void;
 }
 
 let worker: Worker | null = null;
@@ -125,9 +135,11 @@ export const useLiveSimStore = create<LiveSimState>()((set, get) => {
     loadProfile: 'baseline',
     failedZones: [],
     pauseOnCrash: false,
+    activeTemplate: null,
+    viewRequest: 0,
 
     play: () => {
-      const { status, speed, seed, loadProfile, failedZones, pauseOnCrash } = get();
+      const { status, speed, seed, loadProfile, failedZones, pauseOnCrash, activeTemplate } = get();
       if (status === 'running') return;
       if (status === 'stopped' || !worker) {
         worker ??= createWorker(handleMessage, handleError);
@@ -143,7 +155,7 @@ export const useLiveSimStore = create<LiveSimState>()((set, get) => {
           pausedReason: null,
           runId: get().runId + 1,
         });
-        send({ type: 'load', graph, options: { seed, loadProfile, failedZones } });
+        send({ type: 'load', graph, options: { seed, loadProfile, failedZones, script: activeTemplate?.script } });
         send({ type: 'setSpeed', speed });
         send({ type: 'setPauseOnCrash', enabled: pauseOnCrash });
       } else {
@@ -212,6 +224,14 @@ export const useLiveSimStore = create<LiveSimState>()((set, get) => {
     },
 
     markEventsRead: () => set({ unreadEvents: 0 }),
+
+    loadTemplate: (template) => {
+      get().stop();
+      useDiagramStore.getState().loadDiagram(buildTemplateDiagram(template));
+      set({ activeTemplate: template, loadProfile: template.loadProfile, seed: 1, viewRequest: get().viewRequest + 1 });
+    },
+
+    dismissTemplate: () => set({ activeTemplate: null }),
 
     resync: () => {
       if (get().status === 'stopped') return;

@@ -21,6 +21,8 @@ import type {
   SeriesPoint,
   SimEdgeInput,
   SimGraph,
+  NodeFaults,
+  ScriptedAction,
   SimEvent,
   SimEventKind,
   SimNodeInput,
@@ -46,6 +48,8 @@ const MAX_SERIES_POINTS = 3600;
 const MAX_EVENTS = 500;
 /** Hết từ chối request bao lâu thì coi là đã hồi phục (tránh báo bật/tắt liên tục) */
 const RECOVERY_SECONDS = 5;
+/** Cache sau khi bị xoá sạch cần khoảng bấy nhiêu giây để ấm lại (hằng số thời gian) */
+const CACHE_WARMUP_SECONDS = 30;
 const FAIL = -1;
 
 const SMOOTH_ALPHA = 1 - Math.exp(-TICK_SECONDS / SMOOTHING_SECONDS);
@@ -97,6 +101,10 @@ interface RuntimeNode {
   forcedReason: string | null;
   overloaded: boolean;
   calmSince: number | null;
+  /** 0 = cache vừa bị xoá, 1 = đã ấm; nhân vào hit ratio của cache/CDN */
+  cacheWarmth: number;
+  /** Số request đang được xử lý (đã làm mượt) - dùng cho mô hình bộ nhớ */
+  activeEstimate: number;
   instances: number;
   pending: Array<{ readyAt: number; count: number }>;
   lastScaleAt: number;
@@ -169,11 +177,16 @@ export class SimulationEngine {
   private loadProfile: LoadProfileId = 'baseline';
   private loadProfileStart = 0;
   private failedZones = new Set<ZoneId>();
+  private script: ScriptedAction[] = [];
+  private scriptCursor = 0;
+  /** Lỗi do script chèn, chồng lên lỗi người dùng chèn */
+  private scriptFaults = new Map<string, NodeFaults>();
 
   constructor(graph: SimGraph, options: SimOptions) {
     this.rng = createRng(options.seed);
     this.loadProfile = options.loadProfile ?? 'baseline';
     this.failedZones = new Set(options.failedZones ?? []);
+    this.script = [...(options.script ?? [])].sort((a, b) => a.at - b.at);
     this.updateGraph(graph);
   }
 
@@ -214,6 +227,58 @@ export class SimulationEngine {
       const drop = this.events.length - MAX_EVENTS;
       this.events.splice(0, drop);
       this.eventCursor = Math.max(0, this.eventCursor - drop);
+    }
+  }
+
+  private faultsOf(node: RuntimeNode): NodeFaults | undefined {
+    const scripted = this.scriptFaults.get(node.input.id);
+    const own = node.input.faults;
+    if (!scripted) return own;
+    if (!own) return scripted;
+    return {
+      killed: Boolean(own.killed || scripted.killed),
+      addedLatencyMs: (own.addedLatencyMs ?? 0) + (scripted.addedLatencyMs ?? 0),
+      failRate: Math.max(own.failRate ?? 0, scripted.failRate ?? 0),
+    };
+  }
+
+  /** Chạy các hành động script đã tới giờ */
+  private runScript(t: number): void {
+    while (this.scriptCursor < this.script.length && this.script[this.scriptCursor].at <= t + 1e-9) {
+      const action = this.script[this.scriptCursor++];
+      this.emit('script', 'warning', action.label, 'nodeId' in action ? action.nodeId : undefined);
+      switch (action.type) {
+        case 'kill':
+          this.scriptFaults.set(action.nodeId, { ...this.scriptFaults.get(action.nodeId), killed: true });
+          break;
+        case 'restore': {
+          const current = this.scriptFaults.get(action.nodeId);
+          if (current) this.scriptFaults.set(action.nodeId, { ...current, killed: false });
+          break;
+        }
+        case 'addLatency':
+          this.scriptFaults.set(action.nodeId, { ...this.scriptFaults.get(action.nodeId), addedLatencyMs: action.ms });
+          break;
+        case 'clearLatency': {
+          const current = this.scriptFaults.get(action.nodeId);
+          if (current) this.scriptFaults.set(action.nodeId, { ...current, addedLatencyMs: 0 });
+          break;
+        }
+        case 'flushCache': {
+          const node = this.nodes.get(action.nodeId);
+          if (node) node.cacheWarmth = 0;
+          break;
+        }
+        case 'failZone':
+          this.setFailedZones([...this.failedZones, action.zone]);
+          break;
+        case 'restoreZone':
+          this.setFailedZones([...this.failedZones].filter((zone) => zone !== action.zone));
+          break;
+        case 'setLoadProfile':
+          this.setLoadProfile(action.profile);
+          break;
+      }
     }
   }
 
@@ -285,6 +350,7 @@ export class SimulationEngine {
   /** Chạy một tick mô phỏng */
   step(): void {
     const t = this.time;
+    this.runScript(t);
     this.lifecycle(t);
 
     for (const edge of this.edges) {
@@ -301,6 +367,13 @@ export class SimulationEngine {
         lastLambda: node.lambda,
         coldFraction: node.coldFraction,
       });
+      if (node.spec.routing === 'cache' || node.spec.routing === 'cdn') {
+        // Cache bị xoá thì trượt hết, rồi ấm dần lên khi request ghi lại dữ liệu
+        node.spec.hitRatio *= node.cacheWarmth;
+        if (node.cacheWarmth < 1) {
+          node.cacheWarmth = Math.min(1, node.cacheWarmth + (1 - node.cacheWarmth) * (TICK_SECONDS / CACHE_WARMUP_SECONDS) + 1e-4);
+        }
+      }
     }
 
     for (const node of this.order) {
@@ -379,6 +452,8 @@ export class SimulationEngine {
       forcedReason: null,
       overloaded: false,
       calmSince: null,
+      cacheWarmth: 1,
+      activeEstimate: 0,
       instances: input.kind === 'serverGroup' ? this.initialInstances(input) : 1,
       pending: [],
       lastScaleAt: -Infinity,
@@ -453,6 +528,9 @@ export class SimulationEngine {
         node.down = false;
         node.downReason = null;
         node.queue = 0;
+        // Tiến trình mới chưa biết gì về độ trễ phía sau; dùng số cũ sẽ khiến nó "crash lại" ngay vì bộ nhớ ước tính sai
+        node.downstreamMs = 0;
+        node.activeEstimate = 0;
         this.emit('restart', 'info', `${node.input.label} restarted`, node.input.id);
       }
       if (node.input.kind === 'serverGroup') {
@@ -534,7 +612,7 @@ export class SimulationEngine {
 
   private process(node: RuntimeNode, lambda: number, t: number): void {
     node.lambda = lambda;
-    const faults = node.input.faults;
+    const faults = this.faultsOf(node);
 
     const zone = node.input.zone;
     const forced = faults?.killed
@@ -692,7 +770,10 @@ export class SimulationEngine {
   /** Bộ nhớ = base + memory/request × số request đang nằm trong node. Vượt RAM thì crash. Trả về số request mất do crash. */
   private updateMemory(node: RuntimeNode, okRate: number, t: number): number {
     const p = node.input.params;
-    const active = (okRate * (node.spec.serviceMs + node.downstreamMs)) / 1000;
+    // Số request đang xử lý không nhảy tức thời khi độ trễ phía sau tăng: chúng tích tụ dần (làm mượt ~1 s)
+    const targetActive = (okRate * (node.spec.serviceMs + node.downstreamMs)) / 1000;
+    node.activeEstimate += SMOOTH_ALPHA * (targetActive - node.activeEstimate);
+    const active = node.activeEstimate;
     const inFlight = node.queue + active;
     const instances = node.input.kind === 'serverGroup' ? Math.max(1, node.instances) : 1;
     const weighted = active + node.queue * QUEUED_REQUEST_MEMORY_SHARE;
@@ -707,6 +788,7 @@ export class SimulationEngine {
       this.emit('crash', 'critical', `${node.input.label}: ${node.instances} instance${node.instances === 1 ? '' : 's'} ran out of memory and crashed`, node.input.id);
       node.instances = 0;
       node.queue = 0;
+      node.activeEstimate = 0;
       node.crashAlertUntil = t + Math.max(p.instanceStartSec, 5);
     } else {
       const restart = node.input.kind === 'server' ? p.autoRestartSec : DEFAULT_RESTART_SECONDS;
@@ -799,7 +881,7 @@ export class SimulationEngine {
   private processMessaging(node: RuntimeNode, lambda: number): void {
     const spec = node.spec;
     const p = node.input.params;
-    const faults = node.input.faults;
+    const faults = this.faultsOf(node);
     const arrivals = lambda * TICK_SECONDS;
     let accepted: number;
     let util: number;
@@ -971,7 +1053,7 @@ export class SimulationEngine {
     const spec = node.spec;
     let latency = exponential(this.rng, node.waitMs) + this.sampleService(spec.serviceMs);
     if (spec.extraProb > 0 && this.rng() < spec.extraProb) latency += spec.extraMs;
-    latency += node.input.faults?.addedLatencyMs ?? 0;
+    latency += this.faultsOf(node)?.addedLatencyMs ?? 0;
 
     switch (spec.routing) {
       case 'split':

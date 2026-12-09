@@ -22,6 +22,7 @@ import { NodeCategory } from '../diagram.schema';
 import { LIBRARY_DRAG_MIME, findComponent, getBasicComponent } from '../catalog';
 import { createNodeData } from '../diagram/nodeFactory';
 import { LiveSimulationBar } from './LiveSimulationBar';
+import { TemplateLessonCard } from './TemplateLessonCard';
 import { useLiveSimStore } from '../stores/useLiveSimStore';
 import { formatRate } from '../simulation/format';
 
@@ -45,7 +46,15 @@ const CanvasInner: React.FC<CanvasProps> = ({
   isSimulating
 }) => {
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
-  const { project } = useReactFlow();
+  const { project, fitView } = useReactFlow();
+  const viewRequest = useLiveSimStore((state) => state.viewRequest);
+
+  // Nạp template xong thì canh lại khung nhìn cho thấy toàn bộ sơ đồ
+  useEffect(() => {
+    if (viewRequest === 0) return;
+    const timer = setTimeout(() => fitView({ padding: 0.3, duration: 300 }), 60);
+    return () => clearTimeout(timer);
+  }, [viewRequest, fitView]);
   const addNode = useDiagramStore((state) => state.addNode);
   const nodeTypes = useMemo(() => ({ custom: CustomNode }), []);
   const liveEdges = useLiveSimStore((state) => state.snapshot?.edges ?? null);
@@ -240,6 +249,7 @@ const CanvasInner: React.FC<CanvasProps> = ({
       </div>
 
       <LiveSimulationBar />
+      <TemplateLessonCard />
     </main>
   );
 };
