@@ -34,6 +34,7 @@ export const EditorCanvas: React.FC = () => {
   const connect = useDiagramStore((s) => s.connect);
   const addComponent = useDiagramStore((s) => s.addComponent);
   const selectNode = useDiagramStore((s) => s.selectNode);
+  const duplicateNode = useDiagramStore((s) => s.duplicateNode);
   const viewRequest = useLiveSimStore((s) => s.viewRequest);
   const { screenToFlowPosition, setViewport, getNodes } = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -51,6 +52,21 @@ export const EditorCanvas: React.FC = () => {
     }, 60);
     return () => clearTimeout(timer);
   }, [viewRequest, getNodes, setViewport]);
+
+  // Ctrl/Cmd+D: nhân bản node đang chọn (bỏ qua khi đang gõ trong ô nhập)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'd') return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
+      const selected = useDiagramStore.getState().selectedNodeId;
+      if (!selected) return;
+      e.preventDefault();
+      duplicateNode(selected);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [duplicateNode]);
 
   const onConnect = useCallback((connection: Connection) => {
     if (connection.source && connection.target) connect(connection.source, connection.target);

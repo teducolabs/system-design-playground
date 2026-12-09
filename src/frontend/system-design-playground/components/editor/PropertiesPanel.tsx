@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, Skull, Trash2, X, Zap } from 'lucide-react';
+import { Clock, Copy, Skull, Trash2, X, Zap } from 'lucide-react';
 import { getKind, resolveParams, sanitizeParam, type ParamDefinition } from '../../catalog';
 import { componentOf, type FlowNode } from '../../diagram/model';
 import { useDiagramStore } from '../../stores/useDiagramStore';
@@ -72,6 +72,7 @@ const FaultChip: React.FC<{ active: boolean; danger?: boolean; onClick: () => vo
 export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
   const updateNode = useDiagramStore((s) => s.updateNode);
   const removeNode = useDiagramStore((s) => s.removeNode);
+  const duplicateNode = useDiagramStore((s) => s.duplicateNode);
   const selectNode = useDiagramStore((s) => s.selectNode);
   const faults = useNodeFaults(node.id);
   const setFault = useLiveSimStore((s) => s.setFault);
@@ -118,6 +119,15 @@ export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
             </div>
             <div className="text-[11px] text-gray-400">Behaves like: {definition.label}</div>
           </div>
+          <button
+            type="button"
+            className="p-1 text-gray-400 hover:text-ink"
+            title="Duplicate with connections (Ctrl+D)"
+            aria-label="Duplicate component"
+            onClick={() => duplicateNode(node.id)}
+          >
+            <Copy className="w-4 h-4" />
+          </button>
           <button type="button" className="p-1 text-gray-400 hover:text-red-600" title="Delete component" onClick={() => removeNode(node.id)}>
             <Trash2 className="w-4 h-4" />
           </button>

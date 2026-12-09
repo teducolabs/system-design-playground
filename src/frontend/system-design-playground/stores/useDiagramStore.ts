@@ -5,6 +5,7 @@ import {
   createNode,
   edgeId,
   fromFlow,
+  newNodeId,
   toFlowEdge,
   toFlowNode,
   type Diagram,
@@ -30,10 +31,34 @@ interface DiagramState {
   addComponent: (componentId: string, position: Position) => string;
   updateNode: (nodeId: string, patch: Partial<NodeData>) => void;
   removeNode: (nodeId: string) => void;
+  /** Nhân bản node kèm các cạnh vào/ra (scale out ngang); trả về id node mới */
+  duplicateNode: (nodeId: string) => string | null;
   connect: (source: string, target: string) => void;
   selectNode: (nodeId: string | null) => void;
   onNodesChange: (changes: NodeChange[]) => void;
   onEdgesChange: (changes: EdgeChange[]) => void;
+}
+
+/** Khoảng cách dọc giữa node gốc và bản sao; xấp xỉ chiều cao thẻ node cộng lề */
+const CLONE_STEP_Y = 120;
+const NODE_FOOTPRINT = { width: 228, height: 96 };
+
+/** "App Server" -> "App Server 2"; "App Server 2" -> số tiếp theo chưa dùng */
+function cloneLabel(label: string, taken: Set<string>): string {
+  const match = label.match(/^(.*?)\s+(\d+)$/);
+  const stem = match ? match[1] : label;
+  let n = match ? Number(match[2]) + 1 : 2;
+  while (taken.has(`${stem} ${n}`)) n++;
+  return `${stem} ${n}`;
+}
+
+/** Vị trí ngay dưới node gốc, đi xuống tới ô đầu tiên không đè lên node nào */
+function clonePosition(origin: Position, nodes: FlowNode[]): Position {
+  const overlaps = (p: Position) =>
+    nodes.some((n) => Math.abs(n.position.x - p.x) < NODE_FOOTPRINT.width && Math.abs(n.position.y - p.y) < NODE_FOOTPRINT.height);
+  let candidate = { x: origin.x, y: origin.y + CLONE_STEP_Y };
+  for (let i = 0; i < 50 && overlaps(candidate); i++) candidate = { x: origin.x, y: candidate.y + CLONE_STEP_Y };
+  return candidate;
 }
 
 /** Thay đổi chỉ là chọn/kích thước thì không coi là sửa sơ đồ */
@@ -79,6 +104,39 @@ export const useDiagramStore = create<DiagramState>()((set, get) => ({
       selectedNodeId: state.selectedNodeId === nodeId ? null : state.selectedNodeId,
       revision: state.revision + 1,
     })),
+
+  duplicateNode: (nodeId) => {
+    const state = get();
+    const original = state.nodes.find((n) => n.id === nodeId);
+    if (!original) return null;
+    const id = newNodeId();
+    const clone: FlowNode = {
+      ...original,
+      id,
+      position: clonePosition(original.position, state.nodes),
+      selected: true,
+      data: {
+        ...original.data,
+        params: { ...original.data.params },
+        label: cloneLabel(original.data.label, new Set(state.nodes.map((n) => n.data.label))),
+      },
+    };
+    // Giữ nguyên kết nối: ai gọi node gốc thì cũng gọi bản sao (LB chia tải), bản sao gọi tiếp các node phía sau
+    const clonedEdges = state.edges
+      .filter((e) => e.source === nodeId || e.target === nodeId)
+      .map((e) => {
+        const source = e.source === nodeId ? id : e.source;
+        const target = e.target === nodeId ? id : e.target;
+        return { ...e, id: edgeId(source, target), source, target, selected: false, data: { ...e.data } };
+      });
+    set({
+      nodes: [...state.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), clone],
+      edges: [...state.edges, ...clonedEdges],
+      selectedNodeId: id,
+      revision: state.revision + 1,
+    });
+    return id;
+  },
 
   connect: (source, target) =>
     set((state) => {
