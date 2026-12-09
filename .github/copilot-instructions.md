@@ -1,8 +1,8 @@
 # System Design Playground Project Standards
 ## Technologies & Languages
 - Backend: .NET 10 (C# 14+), Minimal API.
-- Frontend: React (Functional Components, Hooks), TypeScript, Tailwind CSS.
-- Database: SQL Server (Entity Framework Core).
+- Frontend: React 19 (Functional Components, Hooks), TypeScript, Vite, React Flow, Zustand, Tailwind CSS (CDN).
+- Database: PostgreSQL (Entity Framework Core + Npgsql, diagram content as jsonb).
 ## Backend Rules (.NET 10)
 - Always use **Primary Constructors** for Dependency Injection.
 - Use **Minimal API** mapped in extension methods; do not use Controllers.

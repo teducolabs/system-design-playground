@@ -71,7 +71,7 @@ export const LoginPage: React.FC = () => {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@systemdesign.com"
+              placeholder="you@example.com"
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900 placeholder-gray-400"
               disabled={isLoading}
               required
@@ -133,21 +133,6 @@ export const LoginPage: React.FC = () => {
             )}
           </button>
         </form>
-
-        {/* Demo Credentials */}
-        <div className="mt-6 pt-6 border-t border-gray-200">
-          <p className="text-xs text-gray-500 text-center mb-2">
-            Demo account:
-          </p>
-          <div className="bg-gray-50 rounded-lg p-3 text-xs font-mono">
-            <p className="text-gray-700">
-              <span className="font-semibold">Email:</span> admin@systemdesign.com
-            </p>
-            <p className="text-gray-700">
-              <span className="font-semibold">Password:</span> ***REMOVED***
-            </p>
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -426,3 +426,6 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+# Local developer settings (copy from appsettings.Development.example.json)
+**/appsettings.Development.json
+**/appsettings.Local.json

@@ -18,7 +18,6 @@ import {
   Save,
   Settings,
   Settings2,
-  Sparkles,
   Upload,
 } from 'lucide-react';
 import { SPEED_OPTIONS, useLiveSimStore } from '../../stores/useLiveSimStore';
@@ -148,7 +147,6 @@ export interface ProjectActions {
   onExportJson: () => void;
   onImportJson: () => void;
   onExportK6: () => void;
-  onAnalyze: () => void;
 }
 
 const MenuItem: React.FC<{ icon: React.ReactNode; label: string; hint?: string; onClick: () => void; disabled?: boolean }> = ({
@@ -171,7 +169,7 @@ const MenuItem: React.FC<{ icon: React.ReactNode; label: string; hint?: string; 
   </button>
 );
 
-/** Right side of the header: diagram name, save status, Save, AI, more menu, account */
+/** Right side of the header: diagram name, save status, Save, more menu, account */
 export const ProjectBar: React.FC<ProjectActions> = (actions) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -238,15 +236,6 @@ export const ProjectBar: React.FC<ProjectActions> = (actions) => {
       >
         <Save className="w-4 h-4" />
         {saving ? 'Saving…' : 'Save'}
-      </button>
-      <button
-        type="button"
-        onClick={actions.onAnalyze}
-        className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-border text-[13px] font-medium text-ink hover:bg-gray-50"
-        title="AI architecture review"
-      >
-        <Sparkles className="w-4 h-4 text-violet-600" />
-        AI
       </button>
       <div className="relative">
         <IconButton label="More" active={menu === 'more'} onClick={() => setMenu((m) => (m === 'more' ? null : 'more'))}>

@@ -4,7 +4,7 @@
 
 The database is PostgreSQL (provider `Npgsql.EntityFrameworkCore.PostgreSQL`). The schema is defined by a single
 initial migration, `InitialPostgres`, in `Persistence/Migrations/`. The API applies pending migrations automatically
-on startup (`Database.MigrateAsync()` in `Program.cs`) and seeds the admin user and roles (`AdminSeeder`), so for local
+on startup (`Database.MigrateAsync()` in `Program.cs`), so for local
 development you only need an empty database and a valid connection string.
 
 Storage conventions:

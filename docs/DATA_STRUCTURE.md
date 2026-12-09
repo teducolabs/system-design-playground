@@ -56,7 +56,7 @@ those are experiments for a single run, not part of the design.
 | React Flow (in the editor) | `FlowNode = Node<NodeData>` with `type: 'component'`, `FlowEdge = Edge<EdgeData>` with `type: 'flow'` |
 
 The only conversion lives in `diagram/model.ts`: `toFlowNode` / `toFlowEdge` / `fromFlow`.
-`useDiagramStore.getDiagram()` returns a `Diagram` for saving, sending to AI, and exporting JSON/k6.
+`useDiagramStore.getDiagram()` returns a `Diagram` for saving and exporting JSON/k6.
 
 `ComponentKind` (C#) must match `component-kinds.json` – `ComponentCatalogTests` verifies this.
 
@@ -76,7 +76,6 @@ The server does **not** accept legacy formats on write (the validator rejects th
 ```
 Editor (React Flow) ── fromFlow ──► Diagram v2 ──► PUT /api/diagrams/{id}   (jsonData)
                                          │       └► POST /api/diagrams/{id}/scenarios (contentJson)
-                                         ├──► POST /api/ai/*  (body = Diagram v2)
                                          ├──► Export JSON / k6
                                          └──► buildSimGraph ──► Web Worker (engine)
 

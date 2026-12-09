@@ -10,7 +10,6 @@ import { BottomDock, type DockTab } from '../components/editor/BottomDock';
 import { ProjectBar, SimBar } from '../components/editor/TopBar';
 import { SaveDiagramDialog, SaveVersionDialog } from '../components/editor/Dialogs';
 import { VersionHistoryDialog } from '../components/editor/VersionHistoryDialog';
-import { AIDialog } from '../components/editor/AIDialog';
 import { toast } from '../components/Toast';
 import { useDiagramStore, useSelectedNode } from '../stores/useDiagramStore';
 import { useLiveSimStore } from '../stores/useLiveSimStore';
@@ -22,7 +21,7 @@ import { findTemplate } from '../templates/templates';
 import { exportCanvasToPng } from '../utils/exportCanvas';
 import { downloadK6Script, exportToK6 } from '../utils/exportK6';
 
-type DialogId = 'save' | 'version' | 'history' | 'ai' | null;
+type DialogId = 'save' | 'version' | 'history' | null;
 
 const isTyping = (target: EventTarget | null) => {
   const el = target as HTMLElement | null;
@@ -187,7 +186,6 @@ const EditorLayout: React.FC = () => {
           onExportJson={exportJson}
           onImportJson={() => importRef.current?.click()}
           onExportK6={exportK6}
-          onAnalyze={() => setDialog('ai')}
         />
       </header>
 
@@ -248,7 +246,6 @@ const EditorLayout: React.FC = () => {
         />
       )}
       {dialog === 'history' && diagramId && <VersionHistoryDialog diagramId={diagramId} onClose={() => setDialog(null)} />}
-      {dialog === 'ai' && <AIDialog onClose={() => setDialog(null)} />}
     </div>
   );
 };

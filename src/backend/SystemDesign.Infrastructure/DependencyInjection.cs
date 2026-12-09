@@ -1,9 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
-using SystemDesign.Domain;
 using SystemDesign.Domain.Entities;
 using SystemDesign.Infrastructure.Persistence;
-using SystemDesign.Infrastructure.Services;
 
 namespace SystemDesign.Infrastructure;
 
@@ -11,9 +9,6 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
-        // AI Service
-        services.AddScoped<IAIService, AIService>();
-        
         // ASP.NET Core Identity
         services.AddIdentity<ApplicationUser, IdentityRole>(options =>
         {

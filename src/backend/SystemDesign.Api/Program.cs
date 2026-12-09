@@ -21,7 +21,9 @@ builder.Services.AddPersistence(builder.Configuration);
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var secretKey = jwtSettings["SecretKey"] 
     ?? throw new InvalidOperationException("JWT SecretKey is not configured");
-var issuer = jwtSettings["Issuer"] 
+if (!builder.Environment.IsDevelopment() && (secretKey.StartsWith('[') || secretKey.Length < 32))
+    throw new InvalidOperationException("JwtSettings:SecretKey must be set to a real key (>= 32 chars) outside Development");
+var issuer = jwtSettings["Issuer"]
     ?? throw new InvalidOperationException("JWT Issuer is not configured");
 var audience = jwtSettings["Audience"] 
     ?? throw new InvalidOperationException("JWT Audience is not configured");
@@ -125,19 +127,15 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Initialize database and seed admin user
+// Apply pending EF Core migrations on startup
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
     
     try
     {
-        // Run database migrations (optional, for production)
         var dbContext = services.GetRequiredService<ApplicationDbContext>();
         await dbContext.Database.MigrateAsync();
-        
-        // Seed admin user and roles
-        await AdminSeeder.InitializeAsync(services);
     }
     catch (Exception ex)
     {
@@ -167,11 +165,15 @@ app.UseUnauthorizedResponse();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Liveness probe for deploys and monitoring
+app.MapGet("/health", () => Results.Ok(new { Status = "Healthy" }))
+    .AllowAnonymous()
+    .ExcludeFromDescription();
+
 // Map all endpoints
 app.MapAuthEndpoints();
 app.MapResourceAuthEndpoints();
 app.MapDiagramEndpoints();
 app.MapScenarioEndpoints();
-app.MapAIEndpoints();
 
 app.Run();

@@ -1,0 +1,147 @@
+# =============================================================================
+# Deploy "playground-web" (https://playground.tedu.com.vn)
+# -----------------------------------------------------------------------------
+# Static React/Vite SPA. nginx serves APP_DIR/current directly (try_files ->
+# index.html); there is no systemd service. The nginx vhost and SSL cert are
+# managed by server-infrastructure-iac (app `playground-web`).
+#
+# The API URL is baked in at build time. It comes from the repository variable
+# VITE_API_BASE_URL when set, otherwise from .env.production.
+#
+# First deploy: run on the server repo
+#   ansible-playbook playbooks/deploy-apps.yml -e '{"target_apps":["playground-web"]}'
+# once to create the vhost + cert (the workflow stages the artifact it needs).
+# =============================================================================
+name: Deploy playground-web
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "src/frontend/**"
+      - "src/shared/**"
+      - ".github/workflows/deploy-playground-web.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-playground-web
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  WORKDIR: src/frontend/system-design-playground
+  DIST_DIR: dist
+
+  ARTIFACT_NAME: playground-web.zip
+  ARTIFACT_STAGE_DIR: /tmp/artifacts
+
+  SERVER_HOST: playground.tedu.com.vn
+  APP_DIR: /var/www/playground-web
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, tedu-prod]
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src/frontend/system-design-playground
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install
+        run: npm ci
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        env:
+          # Empty repo variable => Vite falls back to .env.production
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: |
+          set -e
+          [ -n "${VITE_API_BASE_URL}" ] || unset VITE_API_BASE_URL
+          rm -rf "${DIST_DIR}"
+          npm run build
+          rm -f "${DIST_DIR}/web.config"
+          test -f "${DIST_DIR}/index.html" || { echo "ERROR: ${DIST_DIR}/index.html missing after build"; exit 1; }
+
+      - name: Package
+        run: |
+          set -e
+          rm -f "${ARTIFACT_NAME}"
+          (cd "${DIST_DIR}" && zip -r -q "../${ARTIFACT_NAME}" .)
+          test -f "${ARTIFACT_NAME}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: playground-web-${{ github.run_number }}
+          path: ${{ env.WORKDIR }}/${{ env.ARTIFACT_NAME }}
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Deploy
+        run: |
+          set -e
+
+          # 1) Stage the artifact for Ansible (deploy-apps.yml).
+          sudo mkdir -p "${ARTIFACT_STAGE_DIR}"
+          sudo cp -f "${ARTIFACT_NAME}" "${ARTIFACT_STAGE_DIR}/${ARTIFACT_NAME}"
+
+          # 2) New release + atomic switch of `current`.
+          RELEASES_DIR="${APP_DIR}/releases"
+          RELEASE_ID="$(date +%Y%m%d%H%M%S)-${GITHUB_RUN_NUMBER}"
+          RELEASE_DIR="${RELEASES_DIR}/${RELEASE_ID}"
+
+          sudo mkdir -p "${RELEASE_DIR}"
+          sudo unzip -o -q "${ARTIFACT_STAGE_DIR}/${ARTIFACT_NAME}" -d "${RELEASE_DIR}"
+          test -f "${RELEASE_DIR}/index.html" || { echo "ERROR: index.html missing in ${RELEASE_DIR}"; exit 1; }
+          sudo chmod -R a+rX "${RELEASE_DIR}"
+
+          sudo ln -sfnT "${RELEASE_DIR}" "${APP_DIR}/current"
+          echo "Current release: ${RELEASE_ID}"
+
+          if [ ! -e "/etc/nginx/sites-enabled/playground-web.conf" ]; then
+              echo "::warning::No nginx vhost for ${SERVER_HOST} yet. Run deploy-apps.yml for playground-web once."
+          else
+              sudo systemctl reload nginx
+          fi
+
+          # 3) Keep the 5 most recent releases.
+          ls -1dt "${RELEASES_DIR}"/*/ 2>/dev/null | tail -n +6 | while read -r old; do
+              echo "Removing old release: ${old}"
+              sudo rm -rf "${old}"
+          done
+
+      - name: Cleanup workspace build output
+        if: always()
+        run: |
+          rm -rf "${DIST_DIR}" || true
+          rm -f "${ARTIFACT_NAME}" || true
+
+      - name: Report result
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+              echo "✅ Deployed playground-web → https://${SERVER_HOST}" >> "$GITHUB_STEP_SUMMARY"
+          else
+              echo "❌ Deploy playground-web failed – see the job log" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Notify Telegram
+        if: always()
+        uses: ./.github/actions/notify-telegram
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          status: ${{ job.status }}
+          app-name: playground-web
+          host: ${{ env.SERVER_HOST }}

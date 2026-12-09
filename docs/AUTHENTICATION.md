@@ -1,8 +1,8 @@
 # Authentication & Authorization
 
 The API uses **ASP.NET Core Identity** (users and roles stored in PostgreSQL) and issues **JWT bearer tokens**.
-There is no self-registration: accounts are created on the server. On startup `AdminSeeder` creates the
-`Admin` and `User` roles and an admin account (see `SystemDesign.Infrastructure/Persistence/AdminSeeder.cs`).
+There is no sign-up endpoint and no seeded account: users (and the optional `Admin` role) have to be created
+directly in the ASP.NET Identity tables.
 
 ## Configuration
 
@@ -65,10 +65,8 @@ Policies registered in `Program.cs`:
 | `/api/diagrams/*` | Yes – authenticated + owner check |
 | `/api/auth/me` | Yes |
 | `/api/scenarios/*`, `/api/diagrams/{id}/scenarios` | **No** – no auth or owner check yet |
-| `/api/ai/*` | **No** – anyone who can reach the API can spend OpenAI credits |
 
 ## Production checklist
 
-- Set `JwtSettings:SecretKey` and `OpenAI:ApiKey` via environment variables or a secret store.
-- Change the seeded admin password after the first deployment.
+- Set `JwtSettings:SecretKey` and the connection string via environment variables or a secret store.
 - Keep HTTPS on and restrict CORS origins (`Program.cs`) to the deployed frontend.

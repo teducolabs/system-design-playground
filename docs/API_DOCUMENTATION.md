@@ -1,6 +1,6 @@
 # API Documentation
 
-Every endpoint (except login/register) requires the header `Authorization: Bearer <jwt>`.
+Every endpoint except `/api/auth/login`, `/api/auth/validate` and `/health` is meant to require the header `Authorization: Bearer <jwt>` (see [AUTHENTICATION.md](AUTHENTICATION.md) for what is enforced today).
 Diagram content (`jsonData`, `contentJson`) is a **JSON string** of a schema v2 diagram – see [DATA_STRUCTURE.md](DATA_STRUCTURE.md).
 The server rejects (400) content with an invalid schema, an unknown `kind`, duplicate node ids, or edges pointing to nonexistent nodes.
 
@@ -49,24 +49,11 @@ Content-Type: application/json
 
 Comparing two versions happens in the frontend (`/compare?scenario1=&scenario2=`); there is no dedicated endpoint.
 
-## AI
-
-The body is a schema v2 diagram (a JSON object, not a string). The backend builds the prompt with `PromptBuilder`
-(load sources, components + parameters, request flow, structural observations) and then calls the model via Semantic Kernel.
-
-| Method | Route | Body | Returns |
-|---|---|---|---|
-| POST | `/api/ai/analyze-architecture` | `Diagram` | `{ analysis }` |
-| POST | `/api/ai/suggest-performance` | `Diagram` | `{ suggestions }` |
-| POST | `/api/ai/detect-security-issues` | `Diagram` | `{ securityReport }` |
-| POST | `/api/ai/compare-patterns` | `Diagram` | `{ comparison }` |
-| POST | `/api/ai/generate-documentation` | `{ diagramData: Diagram, projectName }` | `{ documentation }` |
-| POST | `/api/ai/estimate-cost` | `{ diagramData: Diagram, expectedTrafficPerDay }` | `{ costEstimate }` |
-| POST | `/api/ai/chat` | `{ userPrompt, systemPrompt? }` | `{ question, answer }` |
 
 ## Removed
 
 `/api/simulation/*`, `/api/metrics/*`, `/api/comparison/*`, `/api/runs/*` – simulation, metrics, and comparison run in the browser.
+`/api/ai/*` – AI features were removed.
 
 ## OpenAPI
 

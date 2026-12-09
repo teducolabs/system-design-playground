@@ -6,7 +6,7 @@ Users draw an architecture from 224 components (AWS, GCP, Azure, open source…)
 handle load in real time: requests/responses flowing over each connection, CPU/memory/queue per node,
 p50/p95/p99, errors, crashes, and auto-restarts. It includes load scenarios, fault injection, zone outages, and 9 templates with lessons.
 
-**The simulation runs entirely in the browser** (Web Worker). The backend only handles accounts, saving diagrams/versions, and calling AI.
+**The simulation runs entirely in the browser** (Web Worker). The backend only handles accounts, and saving diagrams/versions.
 
 ## Frontend (`src/frontend/system-design-playground`)
 
@@ -25,7 +25,7 @@ p50/p95/p99, errors, crashes, and auto-restarts. It includes load scenarios, fau
 
 - **Library** (left): search (`/`), filter by group, drag and drop or double-click to add; Templates tab.
 - **Simulation bar** (top): Run/Pause (`Space`), reset, speed 0.1×–60×, load scenario, PNG export, events, settings (seed, stop on first crash, zone outage).
-- **Project bar** (top right): diagram name, save status, Save (`Ctrl+S`), AI, menu (Save version, Version history, Export/Import JSON, Export k6), account.
+- **Project bar** (top right): diagram name, save status, Save (`Ctrl+S`), menu (Save version, Version history, Export/Import JSON, Export k6), account.
 - **Right panel**: node properties (per-kind parameters, fault injection, zone) or the template's lesson card.
 - **Metrics bar** (bottom): simulation time, throughput, p50/p95/p99, errors, in-flight; expand to see charts.
 
@@ -38,14 +38,14 @@ p50/p95/p99, errors, crashes, and auto-restarts. It includes load scenarios, fau
 
 ## Backend (`src/backend`)
 
-Clean Architecture, .NET 10, Minimal API, MediatR, EF Core + PostgreSQL (diagram content stored as `jsonb`), ASP.NET Identity + JWT, Semantic Kernel for AI.
+Clean Architecture, .NET 10, Minimal API, MediatR, EF Core + PostgreSQL (diagram content stored as `jsonb`), ASP.NET Identity + JWT.
 
 ```
-SystemDesign.Api            Endpoints: auth, diagrams, scenarios, ai
-SystemDesign.Application    Commands/Queries (MediatR), DTO, PromptBuilder, DiagramContentValidator
+SystemDesign.Api            Endpoints: auth, diagrams, scenarios
+SystemDesign.Application    Commands/Queries (MediatR), DTO, DiagramContentValidator
 SystemDesign.Domain         Entities (Diagram, Scenario, ApplicationUser), ComponentKind, DiagramContent (schema v2)
-SystemDesign.Infrastructure DbContext, jsonb configuration, repository, AIService
-SystemDesign.Tests          Catalog in sync with enum, JSON round-trip, PromptBuilder
+SystemDesign.Infrastructure DbContext, jsonb configuration, repository
+SystemDesign.Tests          Catalog in sync with the ComponentKind enum
 ```
 
 Removed: `SimulationEngine.cs`, `MetricsCalculatorService`, `ComparisonService`, the `Run` entity, and the endpoints
@@ -60,4 +60,4 @@ bottlenecks incorrectly; the new frontend engine replaces it completely.
 
 ## Tech stack
 
-React 19, Vite 6, React Flow 11, Zustand 5, Recharts 3, Tailwind (CDN), Vitest · .NET 10, EF Core 10, Npgsql, MediatR, Semantic Kernel, xUnit, FluentAssertions.
+React 19, Vite 6, React Flow 11, Zustand 5, Recharts 3, Tailwind (CDN), Vitest · .NET 10, EF Core 10, Npgsql, MediatR, xUnit, FluentAssertions.

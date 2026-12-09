@@ -5,7 +5,7 @@ namespace SystemDesign.Domain.Models;
 // ============================================
 // Diagram content (schema v2) - stored as raw JSON (jsonb) in Diagram.JsonData and Scenario.ContentJson.
 // Matches Diagram / DiagramNode / DiagramEdge in the frontend (diagram/model.ts).
-// Simulation runs in the browser; the backend only stores, validates and reads the content (e.g. to build AI prompts).
+// Simulation runs in the browser; the backend only stores, validates and reads the content.
 // ============================================
 
 /// <summary>The whole diagram</summary>
