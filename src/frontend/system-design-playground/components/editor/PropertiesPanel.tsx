@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, Copy, Skull, Trash2, X, Zap } from 'lucide-react';
+import { Clock, Copy, Eraser, Skull, Trash2, X, Zap } from 'lucide-react';
 import { getKind, resolveParams, sanitizeParam, type ParamDefinition } from '../../catalog';
 import { componentOf, type FlowNode } from '../../diagram/model';
 import { useDiagramStore } from '../../stores/useDiagramStore';
 import { useLiveSimStore, useNodeFaults } from '../../stores/useLiveSimStore';
 import { ZONES, type ZoneId } from '../../simulation/types';
+import { FLUSHABLE_KINDS } from '../../simulation/models';
 import { GROUPS } from '../../catalog';
 import { KindIcon, SectionTitle } from './ui';
 
@@ -76,6 +77,8 @@ export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
   const selectNode = useDiagramStore((s) => s.selectNode);
   const faults = useNodeFaults(node.id);
   const setFault = useLiveSimStore((s) => s.setFault);
+  const flushCache = useLiveSimStore((s) => s.flushCache);
+  const simStopped = useLiveSimStore((s) => s.status === 'stopped');
   const [labelDraft, setLabelDraft] = useState(node.data.label);
   useEffect(() => setLabelDraft(node.data.label), [node.id, node.data.label]);
 
@@ -159,6 +162,18 @@ export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
                 <Zap className="w-3.5 h-3.5" />
                 Fail {INJECTED_FAIL_RATE * 100}%
               </FaultChip>
+              {FLUSHABLE_KINDS.has(kind) && (
+                <button
+                  type="button"
+                  disabled={simStopped}
+                  onClick={() => flushCache(node.id)}
+                  title={simStopped ? 'Run the simulation first' : 'Empty the cache now: every lookup misses until it warms up again (about 30 s)'}
+                  className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[12px] font-medium transition-colors bg-white border-border text-gray-700 hover:border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Eraser className="w-3.5 h-3.5" />
+                  Flush cache
+                </button>
+              )}
             </div>
           </section>
         )}

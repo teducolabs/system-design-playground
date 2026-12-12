@@ -9,7 +9,7 @@
 // Edges that form cycles use the previous tick's values, so the engine never hangs on a cycle.
 // ============================================
 
-import { MEMORY_KINDS, MESSAGING_KINDS, DATA_KINDS, queueWaitMs, specFor, type NodeSpec } from './models';
+import { MEMORY_KINDS, MESSAGING_KINDS, DATA_KINDS, FLUSHABLE_KINDS, queueWaitMs, specFor, type NodeSpec } from './models';
 import { createRng, exponential, normal, type Rng } from './random';
 import { loadMultiplier, type LoadProfileId } from './loadProfiles';
 import type {
@@ -202,6 +202,18 @@ export class SimulationEngine {
     this.loadProfile = profile;
     this.loadProfileStart = this.time;
     this.emit('scenario', 'info', `Scenario changed: ${profile}`);
+  }
+
+  /**
+   * Empty a cache or CDN now: every lookup misses, then it warms up again as requests write data back.
+   * Returns false when the node does not exist or is not a cache/CDN.
+   */
+  flushCache(nodeId: string): boolean {
+    const node = this.nodes.get(nodeId);
+    if (!node || !FLUSHABLE_KINDS.has(node.input.kind)) return false;
+    node.cacheWarmth = 0;
+    this.emit('fault', 'warning', `${node.input.label} flushed — cache is cold`, nodeId);
+    return true;
   }
 
   setFailedZones(zones: ZoneId[]): void {

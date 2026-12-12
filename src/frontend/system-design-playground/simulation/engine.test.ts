@@ -365,6 +365,32 @@ describe('Step 4: load profiles, fault injection, zones, events', () => {
     expect(engine.snapshot().loadMultiplier).toBe(5);
   });
 
+  it('flushing a cache by hand sends every read to the database until the cache warms up again', () => {
+    const engine = new SimulationEngine(
+      graph(
+        [users(200), { id: 'api', kind: 'server' }, { id: 'cache', kind: 'cache', params: { hitRatio: 0.9 } }, { id: 'db', kind: 'relationalDb' }],
+        [['users', 'api'], ['api', 'cache'], ['api', 'db']],
+      ),
+      { seed: 23 },
+    );
+    run(engine, 20);
+    const warm = average(engine, 4, (s) => s.nodes.db.inRps);
+    expect(engine.flushCache('api')).toBe(false);
+    expect(engine.flushCache('missing')).toBe(false);
+    expect(engine.flushCache('cache')).toBe(true);
+    let cold = 0;
+    for (let i = 0; i < 5 / TICK_SECONDS; i++) {
+      engine.step();
+      cold = Math.max(cold, engine.snapshot().nodes.db.inRps);
+    }
+    run(engine, 120);
+    const recovered = average(engine, 4, (s) => s.nodes.db.inRps);
+    expect(warm).toBeLessThan(35);
+    expect(cold).toBeGreaterThan(150);
+    expect(recovered).toBeLessThan(35);
+    expect(engine.drainEvents().some((e) => e.kind === 'fault' && e.nodeId === 'cache')).toBe(true);
+  });
+
   it('switching profiles mid-run starts the profile from that moment', () => {
     const engine = new SimulationEngine(graph([users(50), { id: 'api', kind: 'server' }], [['users', 'api']]), { seed: 21 });
     run(engine, 100);

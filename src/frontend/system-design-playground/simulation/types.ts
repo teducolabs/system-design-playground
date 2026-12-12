@@ -181,7 +181,9 @@ export type WorkerRequest =
   | { type: 'setSpeed'; speed: number }
   | { type: 'setLoadProfile'; profile: LoadProfileId }
   | { type: 'setFailedZones'; zones: ZoneId[] }
-  | { type: 'setPauseOnCrash'; enabled: boolean };
+  | { type: 'setPauseOnCrash'; enabled: boolean }
+  /** Empty a cache/CDN right now (a one-off action, not a lasting fault) */
+  | { type: 'flushCache'; nodeId: string };
 
 export type WorkerResponse =
   | { type: 'snapshot'; snapshot: SimSnapshot; series: SeriesPoint[]; events: SimEvent[]; pausedReason?: string }

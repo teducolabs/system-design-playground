@@ -116,6 +116,10 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       case 'setPauseOnCrash':
         pauseOnCrash = message.enabled;
         break;
+      case 'flushCache':
+        engine?.flushCache(message.nodeId);
+        if (!running) postSnapshot();
+        break;
     }
   } catch (error) {
     post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
