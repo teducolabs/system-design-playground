@@ -1,5 +1,6 @@
 import type { FlowEdge, FlowNode } from '../diagram/model';
 import type { NodeFaults, SimGraph } from './types';
+import { resolveEdgeParams } from '../catalog/edgeParams';
 
 /**
  * Convert the diagram in the store into engine input.
@@ -18,13 +19,7 @@ export function buildSimGraph(nodes: FlowNode[], edges: FlowEdge[], faults: Reco
     })),
     edges: edges
       .filter((edge) => ids.has(edge.source) && ids.has(edge.target) && edge.source !== edge.target)
-      .map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        weight: edge.data?.weight && edge.data.weight > 0 ? edge.data.weight : 1,
-        latencyMs: edge.data?.latencyMs && edge.data.latencyMs > 0 ? edge.data.latencyMs : 0,
-      })),
+      .map((edge) => ({ id: edge.id, source: edge.source, target: edge.target, ...resolveEdgeParams(edge.data) })),
   };
 }
 

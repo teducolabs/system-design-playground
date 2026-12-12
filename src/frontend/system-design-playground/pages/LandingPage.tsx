@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Boxes,
   Check,
-  FileCode2,
   FolderOpen,
   GitCompare,
   KeyRound,
@@ -36,16 +35,16 @@ const FEATURES = [
     text: 'Save versions of a design, then run two of them side by side to see which one holds up.',
   },
   {
-    icon: FileCode2,
-    title: 'Export to k6',
-    text: 'Turn the traffic in your diagram into a k6 load-test script to try against a real system.',
+    icon: ShieldCheck,
+    title: 'Resilience and cost',
+    text: 'Add retries, timeouts and circuit breakers to any connection, pick a load-balancing algorithm, and see what the design costs per month.',
   },
 ];
 
 const STEPS = [
   { title: 'Start', text: 'Open the playground on a blank canvas, or pick a template that comes with a guided lesson.' },
   { title: 'Design and simulate', text: 'Connect components, set capacities, press Play and watch where the system breaks.' },
-  { title: 'Save and compare', text: 'Save your project and its versions, compare them, or export JSON and a k6 script.' },
+  { title: 'Save and compare', text: 'Save your project and its versions, compare them, or export them as JSON to share.' },
 ];
 
 const STORED = [

@@ -57,7 +57,7 @@ export function getIconName(component: CatalogComponent | undefined, kind: Compo
   return component?.icon ?? getKind(kind).icon;
 }
 
-function clampParam(definition: ParamDefinition, value: number): number {
+export function clampParam(definition: ParamDefinition, value: number): number {
   let result = value;
   if (definition.integer) result = Math.round(result);
   if (result < definition.min) result = definition.min;

@@ -9,6 +9,7 @@ import {
   toFlowEdge,
   toFlowNode,
   type Diagram,
+  type EdgeData,
   type FlowEdge,
   type FlowNode,
   type NodeData,
@@ -23,6 +24,8 @@ interface DiagramState {
   nodes: FlowNode[];
   edges: FlowEdge[];
   selectedNodeId: string | null;
+  /** Selected connection; a node and a connection are never selected at the same time */
+  selectedEdgeId: string | null;
   /** Incremented whenever the diagram content changes (excluding node selection) - used for autosave */
   revision: number;
 
@@ -35,6 +38,10 @@ interface DiagramState {
   duplicateNode: (nodeId: string) => string | null;
   connect: (source: string, target: string) => void;
   selectNode: (nodeId: string | null) => void;
+  selectEdge: (edgeId: string | null) => void;
+  /** Change a connection's routing or resilience values; undefined removes a value (back to its default) */
+  updateEdge: (edgeId: string, patch: Partial<EdgeData>) => void;
+  removeEdge: (edgeId: string) => void;
   onNodesChange: (changes: NodeChange[]) => void;
   onEdgesChange: (changes: EdgeChange[]) => void;
 }
@@ -68,6 +75,7 @@ export const useDiagramStore = create<DiagramState>()((set, get) => ({
   nodes: [],
   edges: [],
   selectedNodeId: null,
+  selectedEdgeId: null,
   revision: 0,
 
   setDiagram: (diagram) =>
@@ -75,6 +83,7 @@ export const useDiagramStore = create<DiagramState>()((set, get) => ({
       nodes: diagram.nodes.map(toFlowNode),
       edges: diagram.edges.map(toFlowEdge),
       selectedNodeId: null,
+      selectedEdgeId: null,
       revision: state.revision + 1,
     })),
 
@@ -147,12 +156,43 @@ export const useDiagramStore = create<DiagramState>()((set, get) => ({
 
   selectNode: (nodeId) =>
     set((state) => {
-      if (state.selectedNodeId === nodeId) return state;
+      if (state.selectedNodeId === nodeId && (nodeId !== null || state.selectedEdgeId === null)) return state;
       return {
         selectedNodeId: nodeId,
+        selectedEdgeId: null,
         nodes: state.nodes.map((node) => (node.selected === (node.id === nodeId) ? node : { ...node, selected: node.id === nodeId })),
+        edges: state.edges.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)),
       };
     }),
+
+  selectEdge: (edgeId) =>
+    set((state) => {
+      if (state.selectedEdgeId === edgeId && state.selectedNodeId === null) return state;
+      return {
+        selectedEdgeId: edgeId,
+        selectedNodeId: null,
+        nodes: state.nodes.map((node) => (node.selected ? { ...node, selected: false } : node)),
+        edges: state.edges.map((edge) => (edge.selected === (edge.id === edgeId) ? edge : { ...edge, selected: edge.id === edgeId })),
+      };
+    }),
+
+  updateEdge: (edgeId, patch) =>
+    set((state) => ({
+      edges: state.edges.map((edge) => {
+        if (edge.id !== edgeId) return edge;
+        const data: EdgeData = { ...edge.data, ...patch };
+        for (const key of Object.keys(data) as Array<keyof EdgeData>) if (data[key] === undefined) delete data[key];
+        return { ...edge, data };
+      }),
+      revision: state.revision + 1,
+    })),
+
+  removeEdge: (edgeId) =>
+    set((state) => ({
+      edges: state.edges.filter((edge) => edge.id !== edgeId),
+      selectedEdgeId: state.selectedEdgeId === edgeId ? null : state.selectedEdgeId,
+      revision: state.revision + 1,
+    })),
 
   onNodesChange: (changes) =>
     set((state) => {
@@ -170,11 +210,16 @@ export const useDiagramStore = create<DiagramState>()((set, get) => ({
     }),
 
   onEdgesChange: (changes) =>
-    set((state) => ({
-      edges: applyEdgeChanges(changes, state.edges) as FlowEdge[],
-      revision: changes.some(isContentChange) ? state.revision + 1 : state.revision,
-    })),
+    set((state) => {
+      const edges = applyEdgeChanges(changes, state.edges) as FlowEdge[];
+      const selectedEdgeId = state.selectedEdgeId && edges.some((edge) => edge.id === state.selectedEdgeId) ? state.selectedEdgeId : null;
+      return { edges, selectedEdgeId, revision: changes.some(isContentChange) ? state.revision + 1 : state.revision };
+    }),
 }));
+
+/** Currently selected connection (null if none) */
+export const useSelectedEdge = () =>
+  useDiagramStore((state) => (state.selectedEdgeId ? state.edges.find((e) => e.id === state.selectedEdgeId) ?? null : null));
 
 /** Currently selected node (null if none) */
 export const useSelectedNode = () =>

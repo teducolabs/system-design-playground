@@ -1,8 +1,21 @@
 import React, { memo } from 'react';
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps } from 'reactflow';
 import { useLiveSimStore } from '../../stores/useLiveSimStore';
-import { formatRate } from '../../simulation/format';
+import { formatMs, formatRate } from '../../simulation/format';
 import type { EdgeData } from '../../diagram/model';
+
+const RETRY = '#f59e0b';
+const OPEN = '#dc2626';
+
+/** Short summary of a connection's resilience policy, e.g. "timeout 500 ms · 3 retries · breaker 50%" */
+function policySummary(data: EdgeData | undefined): string | null {
+  if (!data) return null;
+  const parts: string[] = [];
+  if (data.timeoutMs) parts.push(`timeout ${formatMs(data.timeoutMs)}`);
+  if (data.retries) parts.push(`${data.retries} ${data.retries === 1 ? 'retry' : 'retries'}`);
+  if (data.breakerErrorPct) parts.push(`breaker ${data.breakerErrorPct}%`);
+  return parts.length ? parts.join(' · ') : null;
+}
 
 const REQUEST = '#818cf8';
 const RESPONSE = '#34d399';
@@ -64,7 +77,7 @@ const Pill: React.FC<{ at: Point; color: string; text: string }> = ({ at, color,
  * Connection between two nodes: the upper arc is the outgoing request, the lower arc is the returning response.
  * During simulation each arc has moving dots and a req/s label; async connections (from a queue/topic) are one-way and dashed.
  */
-export const FlowEdge = memo(({ id, sourceX, sourceY, targetX, targetY, selected, markerEnd }: EdgeProps<EdgeData>) => {
+export const FlowEdge = memo(({ id, sourceX, sourceY, targetX, targetY, selected, markerEnd, data }: EdgeProps<EdgeData>) => {
   const live = useLiveSimStore((s) => s.snapshot?.edges[id] ?? null);
   const source = { x: sourceX, y: sourceY };
   const target = { x: targetX, y: targetY };
@@ -75,6 +88,10 @@ export const FlowEdge = memo(({ id, sourceX, sourceY, targetX, targetY, selected
   const responseRps = live?.responseRps ?? 0;
   const flowing = requestRps >= 0.05;
   const isAsync = live?.async ?? false;
+  const policy = policySummary(data);
+  const circuitOpen = live?.circuit === 'open' || live?.circuit === 'halfOpen';
+  const retrying = (live?.retryRps ?? 0) >= 0.5;
+  const badgeAt = { x: request.mid.x, y: request.mid.y - 22 };
 
   return (
     <>
@@ -105,6 +122,17 @@ export const FlowEdge = memo(({ id, sourceX, sourceY, targetX, targetY, selected
         <EdgeLabelRenderer>
           <Pill at={request.mid} color={REQUEST} text={`${formatRate(requestRps)} ${isAsync ? 'msg/s' : 'req/s'}`} />
           {!isAsync && <Pill at={response.mid} color={RESPONSE} text={`${formatRate(responseRps)} res/s`} />}
+        </EdgeLabelRenderer>
+      )}
+      {(circuitOpen || retrying || (!live && policy)) && (
+        <EdgeLabelRenderer>
+          {circuitOpen ? (
+            <Pill at={badgeAt} color={OPEN} text={live!.circuit === 'open' ? 'circuit open' : 'circuit half-open'} />
+          ) : retrying ? (
+            <Pill at={badgeAt} color={RETRY} text={`${formatRate(live!.retryRps)} retries/s`} />
+          ) : (
+            <Pill at={request.mid} color={RETRY} text={policy!} />
+          )}
         </EdgeLabelRenderer>
       )}
     </>

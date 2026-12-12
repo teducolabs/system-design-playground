@@ -19,6 +19,8 @@ export interface NodeFaults {
   addedLatencyMs?: number;
   /** Additional request failure rate (0..1) */
   failRate?: number;
+  /** Queues: share of new messages that can never be processed (poison messages), 0..1 */
+  poisonRate?: number;
 }
 
 export interface SimNodeInput {
@@ -40,6 +42,16 @@ export interface SimEdgeInput {
   weight: number;
   /** Network latency of the connection (ms) */
   latencyMs: number;
+  /** Caller gives up after this long (ms); 0 or missing = no timeout */
+  timeoutMs?: number;
+  /** Extra attempts after a failed or timed-out call */
+  retries?: number;
+  /** Delay before the first retry (ms), doubling on each retry */
+  backoffMs?: number;
+  /** Open the circuit when this % of calls fail; 0 or missing = no circuit breaker */
+  breakerErrorPct?: number;
+  /** Seconds the circuit stays open before half-open test calls */
+  breakerOpenSec?: number;
 }
 
 export interface SimGraph {
@@ -77,7 +89,9 @@ export type SimEventKind =
   | 'instancesReady'
   | 'zone'
   | 'scenario'
-  | 'script';
+  | 'script'
+  | 'circuit'
+  | 'deadLetter';
 
 export interface SimEvent {
   /** Increases monotonically within a run */
@@ -114,9 +128,21 @@ export interface NodeLiveStats {
   memoryLimitMb?: number;
   instances?: number;
   pendingInstances?: number;
-  /** For queues/streams: number of backlogged messages */
+  /** For queues/streams: number of backlogged messages (queues: including failed messages waiting to come back) */
   backlog?: number;
+  /** Queues: failed messages delivered again per second */
+  redeliveryRps?: number;
+  /** Queues: messages moved to the dead-letter queue so far */
+  deadLetters?: number;
+  /** Relational DB with read replicas: how far the replicas trail the primary (ms) */
+  replicaLagMs?: number;
+  /** Relational DB with read replicas: share of read-after-write reads that return stale data, 0..1 */
+  staleReadRatio?: number;
+  /** Estimated cost at the current traffic, USD per month */
+  costPerMonth: number;
 }
+
+export type CircuitState = 'closed' | 'open' | 'halfOpen';
 
 export interface EdgeLiveStats {
   /** Requests (or messages) flowing through the connection per second */
@@ -125,6 +151,12 @@ export interface EdgeLiveStats {
   responseRps: number;
   /** Connection from a queue/topic/stream to a consumer: no response */
   async: boolean;
+  /** Retry attempts per second (included in rps) */
+  retryRps: number;
+  /** Calls failed fast by an open circuit per second (not sent to the target) */
+  shortCircuitRps: number;
+  /** Only present when the connection has a circuit breaker */
+  circuit?: CircuitState;
 }
 
 export interface GlobalLiveStats {
@@ -140,6 +172,8 @@ export interface GlobalLiveStats {
   p99LatencyMs: number | null;
   /** Number of requests in flight in the system */
   inFlight: number;
+  /** Estimated cost of the whole design at the current traffic, USD per month */
+  costPerMonth: number;
 }
 
 /** A node's time-series values, compact enough to send many points per second */

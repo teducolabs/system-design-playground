@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getBasicComponent, resolveParams, type ComponentKindId } from '../catalog';
 import { SimulationEngine, TICK_SECONDS } from './engine';
-import type { NodeFaults, SimGraph, SimSnapshot, ZoneId } from './types';
+import type { NodeFaults, SimEdgeInput, SimGraph, SimSnapshot, ZoneId } from './types';
+import { nodeCost, PRICES } from './cost';
 import { loadMultiplier } from './loadProfiles';
 
 // ---------- Diagram builders for tests ----------
@@ -482,5 +483,156 @@ describe('Step 4: load profiles, fault injection, zones, events', () => {
     const kinds = engine.drainEvents().map((e) => e.kind);
     expect(kinds).toContain('scaleOut');
     expect(kinds).toContain('instancesReady');
+  });
+});
+
+describe('Resilience, routing algorithms, dead letters, replica lag and cost', () => {
+  /** Same as graph(), with a policy on each connection */
+  function withPolicies(nodes: NodeDef[], edges: Array<[string, string, Partial<SimEdgeInput>?]>): SimGraph {
+    const base = graph(nodes, edges.map(([source, target]) => [source, target] as [string, string]));
+    base.edges = base.edges.map((edge, i) => ({ ...edge, ...(edges[i][2] ?? {}) }));
+    return base;
+  }
+
+  const overloadedDb = (policy: Partial<SimEdgeInput>) =>
+    withPolicies(
+      [users(300), { id: 'api', kind: 'server', params: { vcpu: 8, cpuMsPerRequest: 5 } }, { id: 'db', kind: 'relationalDb', params: { vcpu: 2, queryMs: 8, maxConnections: 60 } }],
+      [['users', 'api'], ['api', 'db', policy]],
+    );
+
+  it('retries with a short timeout multiply the load on an overloaded database (retry storm)', () => {
+    const plain = run(new SimulationEngine(overloadedDb({}), { seed: 30 }), 30);
+    const storm = run(new SimulationEngine(overloadedDb({ retries: 3, timeoutMs: 200 }), { seed: 30 }), 30);
+    expect(plain.nodes.db.inRps).toBeLessThan(330);
+    expect(storm.nodes.db.inRps).toBeGreaterThan(2.5 * plain.nodes.db.inRps);
+    expect(storm.global.errorRate).toBeGreaterThan(plain.global.errorRate * 2);
+    expect(storm.edges.e1.retryRps).toBeGreaterThan(500);
+  });
+
+  it('retries hide random failures at a small extra load', () => {
+    const flaky = (policy: Partial<SimEdgeInput>) =>
+      withPolicies([users(100), { id: 'api', kind: 'server' }, { id: 'db', kind: 'relationalDb', faults: { failRate: 0.1 } }], [['users', 'api'], ['api', 'db', policy]]);
+    const plain = run(new SimulationEngine(flaky({}), { seed: 31 }), 20);
+    const retried = run(new SimulationEngine(flaky({ retries: 2 }), { seed: 31 }), 20);
+    expect(plain.global.errorRate).toBeGreaterThan(0.07);
+    expect(retried.global.errorRate).toBeLessThan(0.01);
+    expect(retried.nodes.db.inRps / plain.nodes.db.inRps).toBeLessThan(1.2);
+  });
+
+  it('a timeout stops a slow dependency from exhausting the caller’s memory', () => {
+    const slow = (policy: Partial<SimEdgeInput>) =>
+      withPolicies(
+        [users(100), { id: 'api', kind: 'server', params: { memoryMbPerRequest: 20, ramGb: 8 } }, { id: 'ext', kind: 'externalApi', faults: { addedLatencyMs: 3000 } }],
+        [['users', 'api'], ['api', 'ext', policy]],
+      );
+    const waiting = new SimulationEngine(slow({}), { seed: 32 });
+    run(waiting, 20);
+    const bounded = new SimulationEngine(slow({ timeoutMs: 500 }), { seed: 32 });
+    const snap = run(bounded, 20);
+    expect(waiting.crashCount).toBeGreaterThan(0);
+    expect(bounded.crashCount).toBe(0);
+    expect(snap.nodes.api.status).not.toBe('down');
+  });
+
+  it('circuit breaker opens on a dead dependency, fails fast, then closes once test calls succeed', () => {
+    const g = withPolicies(
+      [users(100), { id: 'api', kind: 'server' }, { id: 'db', kind: 'relationalDb', faults: { killed: true } }],
+      [['users', 'api'], ['api', 'db', { breakerErrorPct: 50, breakerOpenSec: 5, retries: 2 }]],
+    );
+    const engine = new SimulationEngine(g, { seed: 33 });
+    const open = run(engine, 10);
+    expect(open.edges.e1.circuit).toBe('open');
+    expect(open.edges.e1.shortCircuitRps).toBeGreaterThan(80);
+    g.nodes[2] = { ...g.nodes[2], faults: undefined };
+    engine.updateGraph(g);
+    const closed = run(engine, 15);
+    expect(closed.edges.e1.circuit).toBe('closed');
+    expect(closed.global.errorRate).toBeLessThan(0.05);
+    const messages = engine.drainEvents().filter((e) => e.kind === 'circuit').map((e) => e.message);
+    expect(messages.some((m) => m.includes('circuit opened'))).toBe(true);
+    expect(messages.some((m) => m.includes('circuit closed'))).toBe(true);
+  });
+
+  it('least connections sends less traffic to the smaller server than round robin does', () => {
+    const lb = (algorithm: number) =>
+      graph(
+        [
+          users(900),
+          { id: 'lb', kind: 'loadBalancer', params: { algorithm } },
+          { id: 'small', kind: 'server', params: { vcpu: 2, cpuMsPerRequest: 5 } },
+          { id: 'big', kind: 'server', params: { vcpu: 8, cpuMsPerRequest: 5 } },
+        ],
+        [['users', 'lb'], ['lb', 'small'], ['lb', 'big']],
+      );
+    const roundRobin = run(new SimulationEngine(lb(0), { seed: 34 }), 30);
+    const leastConnections = run(new SimulationEngine(lb(1), { seed: 34 }), 30);
+    expect(roundRobin.nodes.small.status).toBe('critical');
+    expect(leastConnections.nodes.small.inRps).toBeLessThan(0.8 * roundRobin.nodes.small.inRps);
+    expect(leastConnections.nodes.small.utilization).toBeLessThan(0.9);
+    expect(leastConnections.global.p95LatencyMs!).toBeLessThan(roundRobin.global.p95LatencyMs! / 10);
+  });
+
+  it('a token bucket lets a short burst through, then enforces the rate', () => {
+    const gateway = (burst: number) =>
+      graph([users(300), { id: 'gw', kind: 'apiGateway', params: { rateLimitPerSecond: 100, burst } }, { id: 'api', kind: 'server', params: { vcpu: 8 } }], [['users', 'gw'], ['gw', 'api']]);
+    const strict = new SimulationEngine(gateway(0), { seed: 35 });
+    const bursty = new SimulationEngine(gateway(1000), { seed: 35 });
+    expect(run(strict, 2).global.errorRate).toBeGreaterThan(0.5);
+    expect(run(bursty, 2).global.errorRate).toBeLessThan(0.01);
+    expect(run(bursty, 18).global.errorRate).toBeGreaterThan(0.5);
+  });
+
+  it('replica lag grows as the primary gets busy, and read-after-write reads turn stale', () => {
+    const db = (rate: number) => graph([users(rate), { id: 'db', kind: 'relationalDb', params: { vcpu: 2, queryMs: 4, readReplicas: 2, maxConnections: 500 } }], [['users', 'db']]);
+    const idle = run(new SimulationEngine(db(100), { seed: 36 }), 30);
+    const busy = run(new SimulationEngine(db(1400), { seed: 36 }), 30);
+    expect(idle.nodes.db.replicaLagMs!).toBeLessThan(40);
+    expect(idle.nodes.db.staleReadRatio!).toBeLessThan(0.001);
+    expect(busy.nodes.db.replicaLagMs!).toBeGreaterThan(500);
+    expect(busy.nodes.db.staleReadRatio!).toBeGreaterThan(0.1);
+    expect(busy.nodes.db.alert).not.toBeNull();
+  });
+
+  it('poison messages come back forever without a dead-letter queue, and move to it with one', () => {
+    const pipeline = (maxReceiveCount: number) =>
+      graph(
+        [
+          users(100),
+          { id: 'q', kind: 'queue', params: { maxReceiveCount, visibilityTimeoutSec: 5 }, faults: { poisonRate: 0.05 } },
+          { id: 'w', kind: 'worker', params: { concurrency: 50, cpuMsPerRequest: 5 } },
+        ],
+        [['users', 'q'], ['q', 'w']],
+      );
+    const looping = new SimulationEngine(pipeline(0), { seed: 37 });
+    const withDlq = new SimulationEngine(pipeline(3), { seed: 37 });
+    const a = run(looping, 120);
+    const b = run(withDlq, 120);
+    expect(a.nodes.q.deadLetters).toBe(0);
+    expect(a.nodes.w.inRps).toBeGreaterThan(1.5 * a.nodes.q.inRps);
+    expect(b.nodes.q.deadLetters!).toBeGreaterThan(300);
+    expect(b.nodes.w.inRps).toBeLessThan(1.3 * b.nodes.q.inRps);
+    expect(looping.drainEvents().some((e) => e.kind === 'deadLetter')).toBe(true);
+    expect(withDlq.drainEvents().some((e) => e.kind === 'deadLetter')).toBe(true);
+  });
+
+  it('transient consumer failures are retried and rarely reach the dead-letter queue', () => {
+    const g = graph(
+      [users(100), { id: 'q', kind: 'queue', params: { maxReceiveCount: 3, visibilityTimeoutSec: 5 } }, { id: 'w', kind: 'worker', params: { concurrency: 50, cpuMsPerRequest: 5 }, faults: { failRate: 0.1 } }],
+      [['users', 'q'], ['q', 'w']],
+    );
+    const snap = run(new SimulationEngine(g, { seed: 38 }), 60);
+    expect(snap.nodes.q.redeliveryRps!).toBeGreaterThan(5);
+    expect(snap.nodes.q.deadLetters!).toBeLessThan(20);
+  });
+
+  it('cost: a server costs its size, a server group scales with instances, usage is billed per request', () => {
+    expect(nodeCost('server', { vcpu: 4, ramGb: 8 } as never, { inRps: 0 }).fixed).toBeCloseTo(4 * PRICES.vcpuMonth + 8 * PRICES.ramGbMonth);
+    const group = { vcpu: 2, ramGb: 4, instances: 3 } as never;
+    expect(nodeCost('serverGroup', group, { inRps: 0, instances: 6 }).fixed).toBeCloseTo(2 * nodeCost('serverGroup', group, { inRps: 0, instances: 3 }).fixed);
+    // 100 req/s for a month = 259.2 million requests through an API gateway
+    expect(nodeCost('apiGateway', {} as never, { inRps: 100 }).usage).toBeCloseTo(259.2 * PRICES.apiGatewayPerMillion, 1);
+    const snap = run(new SimulationEngine(graph([users(100), { id: 'api', kind: 'server' }], [['users', 'api']]), { seed: 39 }), 5);
+    expect(snap.global.costPerMonth).toBeCloseTo(snap.nodes.api.costPerMonth);
+    expect(snap.nodes.api.costPerMonth).toBeGreaterThan(0);
   });
 });

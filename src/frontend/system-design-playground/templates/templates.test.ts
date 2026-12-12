@@ -31,8 +31,8 @@ const eventsOf = (run: Run, kind: SimEvent['kind'], nodeId?: string) =>
   run.events.filter((e) => e.kind === kind && (nodeId === undefined || e.nodeId === nodeId));
 
 describe('templates', () => {
-  it('has 11 templates with unique ids, and every node uses a component from the catalog', () => {
-    expect(TEMPLATES).toHaveLength(11);
+  it('has 12 templates with unique ids, and every node uses a component from the catalog', () => {
+    expect(TEMPLATES).toHaveLength(12);
     expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
     for (const template of TEMPLATES) {
       const ids = new Set(template.nodes.map((n) => n.id));
@@ -161,5 +161,22 @@ describe('templates', () => {
     expect(run.at[110].nodes.rabbit.backlog ?? 0).toBeLessThan(10);
     expect(eventsOf(run, 'overload', 'pg')).toHaveLength(0);
     expect(run.at[110].global.errorRate).toBeLessThan(0.001);
+  });
+  it('retry storm: retries keep Inventory down after the slowdown ends; a circuit breaker lets it recover', () => {
+    const storm = runTemplate('retry-storm');
+    expect(storm.at[25].nodes.inventory.inRps).toBeLessThan(400);
+    expect(storm.at[50].nodes.inventory.inRps).toBeGreaterThan(800);
+    expect(storm.at[110].nodes.inventory.utilization).toBeGreaterThan(0.95);
+    expect(storm.at[110].global.errorRate).toBeGreaterThan(0.3);
+
+    const template = TEMPLATES.find((t) => t.id === 'retry-storm')!;
+    const fixed = { ...template, edges: template.edges.map((e) => (e.target === 'inventory' ? { ...e, breakerErrorPct: 50 } : e)) };
+    const graph = diagramToSimGraph(buildTemplateDiagram(fixed));
+    const engine = new SimulationEngine(graph, { seed: 1, loadProfile: fixed.loadProfile, script: fixed.script });
+    let snap = engine.snapshot();
+    for (let i = 0; i < 100 / TICK_SECONDS; i++) engine.step();
+    snap = engine.snapshot();
+    expect(snap.global.errorRate).toBeLessThan(0.02);
+    expect(Object.values(snap.edges).every((e) => e.circuit === undefined || e.circuit === 'closed')).toBe(true);
   });
 });

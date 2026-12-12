@@ -37,12 +37,22 @@ public record DiagramNode(
 /// <summary>Directed connection: Source sends requests to Target</summary>
 /// <param name="Weight">Load-split weight when Source connects to multiple Targets (default 1)</param>
 /// <param name="LatencyMs">Extra network latency on the connection</param>
+/// <param name="TimeoutMs">Caller gives up after this many ms (0 or null = no timeout)</param>
+/// <param name="Retries">Extra attempts after a failure or timeout</param>
+/// <param name="BackoffMs">First retry wait; doubles on each attempt</param>
+/// <param name="BreakerErrorPct">Circuit breaker opens above this failure % (0 or null = off)</param>
+/// <param name="BreakerOpenSec">How long the breaker stays open before a trial</param>
 public record DiagramEdge(
     string Id,
     string Source,
     string Target,
     double? Weight = null,
-    double? LatencyMs = null
+    double? LatencyMs = null,
+    double? TimeoutMs = null,
+    double? Retries = null,
+    double? BackoffMs = null,
+    double? BreakerErrorPct = null,
+    double? BreakerOpenSec = null
 );
 
 /// <summary>Node position on the canvas</summary>

@@ -5,7 +5,6 @@ import {
   Camera,
   ChevronDown,
   Download,
-  FileCode2,
   FolderOpen,
   GitBranch,
   History,
@@ -143,7 +142,6 @@ export interface ProjectActions {
   onHistory: () => void;
   onExportJson: () => void;
   onImportJson: () => void;
-  onExportK6: () => void;
 }
 
 const MenuItem: React.FC<{ icon: React.ReactNode; label: string; hint?: string; onClick: () => void; disabled?: boolean }> = ({
@@ -239,7 +237,6 @@ export const ProjectBar: React.FC<ProjectActions> = (actions) => {
               <div className="h-px bg-border my-1" />
               <MenuItem icon={<Download className="w-4 h-4" />} label="Export JSON" onClick={run(actions.onExportJson)} />
               <MenuItem icon={<Upload className="w-4 h-4" />} label="Import JSON…" onClick={run(actions.onImportJson)} />
-              <MenuItem icon={<FileCode2 className="w-4 h-4" />} label="Export k6 load test" hint=".js" onClick={run(actions.onExportK6)} />
             </div>
           </Popover>
         )}

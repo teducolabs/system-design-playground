@@ -60,5 +60,5 @@ describe('catalog', () => {
       expect(target.inRps, component.id).toBeGreaterThan(0.5);
       expect(snap.global.throughput, component.id).toBeGreaterThan(0.5);
     }
-  });
+  }, 20_000); // runs all 224 components through the engine: slow when other test files run in parallel
 });

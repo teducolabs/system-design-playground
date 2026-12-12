@@ -24,12 +24,16 @@ latency, errors, crashes and auto-restarts.
 - **Component library** – 224 components (AWS, GCP, Azure, open source, clients) grouped into 21 behavioural kinds
   such as load balancer, cache, queue, database and CDN.
 - **In-browser simulation** – a deterministic 0.1 s time-step engine running in a Web Worker, with queueing models,
-  load profiles (baseline, morning ramp, flash crowd, ramp-then-spike), fault injection (kill, latency, errors, cache flush), zone outages and a seedable RNG.
-- **Templates with lessons** – 11 reference architectures, each with an incident scenario and a lesson card, including
-  `tedushop` and `flash-sale` for the TEDU-70 labs. Open one directly with `/editor?template=<id>`.
+  load profiles (baseline, morning ramp, flash crowd, ramp-then-spike), fault injection (kill, latency, errors, poison messages, cache flush), zone outages and a seedable RNG.
+- **Resilience and routing** – per-connection timeout, retries with exponential backoff and a circuit breaker (watch a
+  retry storm take a service down); round-robin or least-connections load balancing; token-bucket rate limits with burst;
+  dead-letter queues; replica lag with stale reads.
+- **Cost estimate** – rough monthly USD per node and for the whole design at the live load, also shown in Compare.
+- **Templates with lessons** – 12 reference architectures, each with an incident scenario and a lesson card, including
+  `tedushop`, `flash-sale` and `retry-storm` for the TEDU-70 labs. Open one directly with `/editor?template=<id>`.
 - **Versions & compare** – save snapshots of a diagram, restore them, and compare two versions side by side
   (structural diff plus a headless simulation run of both).
-- **Export** – PNG, JSON, and a ready-to-run [k6](https://k6.io) load-test script generated from the diagram.
+- **Export** – PNG and JSON (import the JSON again to share a diagram).
 
 ## Tech stack
 
@@ -47,7 +51,7 @@ src/
   frontend/system-design-playground/   React app (editor, simulation engine, templates)
   backend/                             .NET solution (Api, Application, Domain, Infrastructure, Tests)
   shared/catalog/                      Component kinds + catalog JSON shared by frontend and backend
-docs/                                  Architecture, API, data format, guest access, k6 export
+docs/                                  Architecture, API, data format, guest access
 .github/workflows/                     Deploy pipelines (approval required)
 ```
 
@@ -118,6 +122,5 @@ cd src/frontend/system-design-playground && npm test && npx tsc --noEmit
 | [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | REST endpoints and payloads |
 | [docs/DATA_STRUCTURE.md](docs/DATA_STRUCTURE.md) | Database tables and the schema v2 diagram format |
 | [docs/GUEST_ACCESS.md](docs/GUEST_ACCESS.md) | Anonymous guest ids, ownership, rate limits, privacy |
-| [docs/K6_EXPORT_FEATURE.md](docs/K6_EXPORT_FEATURE.md) | Mapping from diagram to k6 script |
 | [src/backend/README.md](src/backend/README.md) | Backend projects, configuration, local setup |
 | [src/frontend/system-design-playground/README.md](src/frontend/system-design-playground/README.md) | Frontend folder guide |

@@ -44,6 +44,13 @@ unique node ids, edges pointing to existing nodes, at most 500 nodes.
 | `zone` | `a` / `b` / `c` – used for zone outage scenarios. Optional. |
 | `edges[].weight` | Load-split weight when a node connects to multiple nodes (default 1). |
 | `edges[].latencyMs` | Extra network latency on the connection (default 0). |
+| `edges[].timeoutMs` | The caller gives up after this many ms (0 or missing = no timeout). |
+| `edges[].retries` | Extra attempts after a failure or timeout, 0–5 (default 0). |
+| `edges[].backoffMs` | Wait before the first retry, doubled on each attempt (default 100). |
+| `edges[].breakerErrorPct` | Circuit breaker opens above this failure % (0 or missing = no breaker). |
+| `edges[].breakerOpenSec` | How long the breaker stays open before a trial (default 10). |
+
+Edge fields equal to their default are not written, so old diagrams and diagrams without policies stay unchanged.
 
 Not stored in the diagram: faults injected into nodes (Kill / +latency / Fail %), zones currently down, load scenario, speed –
 those are experiments for a single run, not part of the design.
@@ -57,7 +64,7 @@ those are experiments for a single run, not part of the design.
 | React Flow (in the editor) | `FlowNode = Node<NodeData>` with `type: 'component'`, `FlowEdge = Edge<EdgeData>` with `type: 'flow'` |
 
 The only conversion lives in `diagram/model.ts`: `toFlowNode` / `toFlowEdge` / `fromFlow`.
-`useDiagramStore.getDiagram()` returns a `Diagram` for saving and exporting JSON/k6.
+`useDiagramStore.getDiagram()` returns a `Diagram` for saving and exporting JSON.
 
 `ComponentKind` (C#) must match `component-kinds.json` – `ComponentCatalogTests` verifies this.
 
@@ -77,7 +84,7 @@ The server does **not** accept legacy formats on write (the validator rejects th
 ```
 Editor (React Flow) ── fromFlow ──► Diagram v2 ──► PUT /api/diagrams/{id}   (jsonData)
                                          │       └► POST /api/diagrams/{id}/scenarios (contentJson)
-                                         ├──► Export JSON / k6
+                                         ├──► Export JSON
                                          └──► buildSimGraph ──► Web Worker (engine)
 
 GET /api/diagrams/{id} ── jsonData ── parseDiagram ──► setDiagram ──► Editor

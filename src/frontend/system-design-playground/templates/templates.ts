@@ -5,6 +5,7 @@
 // ============================================
 
 import type { LoadProfileId, ScriptedAction, ZoneId } from '../simulation/types';
+import type { EdgeParams } from '../catalog/edgeParams';
 
 export type TemplateTier = 'small' | 'startup' | 'scale-up';
 
@@ -18,11 +19,9 @@ export interface TemplateNode {
   zone?: ZoneId;
 }
 
-export interface TemplateEdge {
+export interface TemplateEdge extends Partial<EdgeParams> {
   source: string;
   target: string;
-  weight?: number;
-  latencyMs?: number;
 }
 
 export interface ArchitectureTemplate {
@@ -445,6 +444,43 @@ export const TEMPLATES: ArchitectureTemplate[] = [
       { source: 'api', target: 'rabbit', latencyMs: 1 },
       { source: 'rabbit', target: 'workers' },
       { source: 'workers', target: 'pg', latencyMs: 1 },
+    ],
+  },
+  {
+    id: 'retry-storm',
+    title: 'Retry storm',
+    tier: 'startup',
+    description:
+      'An order API calls an inventory service with a 300 ms timeout and 3 retries, the default many HTTP clients ship with. Inventory reads from PostgreSQL. Select the API → Inventory connection to see its policy.',
+    watch: [
+      'At 30 s Inventory slows down by 400 ms (a bad deploy, a GC pause). Every call now times out.',
+      'Each timeout is retried 3 times, so Inventory receives about four times the traffic exactly when it is weakest. Its queue fills and it goes down.',
+      'At 60 s the slowdown is gone, yet Inventory never recovers: the retries alone keep it overloaded (a metastable failure). The outage outlives its cause.',
+    ],
+    tryNext: [
+      'Select the API → Inventory connection and set Circuit breaker to 50%: calls fail fast during the slowdown, and the system is healthy again about 15 s after Inventory is.',
+      'Set Retries to 0: half the orders fail during the slowdown, but everything recovers the moment Inventory does.',
+      'Set Retries to 1 with 500 ms backoff: half the extra load, and Inventory still does not recover. Fewer retries alone is not enough.',
+    ],
+    durationSec: 120,
+    loadProfile: 'baseline',
+    script: [
+      { at: 30, type: 'addLatency', nodeId: 'inventory', ms: 400, label: 'Inventory latency +400 ms' },
+      { at: 60, type: 'clearLatency', nodeId: 'inventory', label: 'Inventory latency back to normal' },
+    ],
+    nodes: [
+      { id: 'users', componentId: 'users', label: 'Shoppers', x: col(0), y: row(0.5), params: { users: 3000, requestsPerSecond: 300 } },
+      { id: 'lb', componentId: 'nginx', label: 'Nginx', x: col(1), y: row(0.5) },
+      { id: 'api', componentId: 'dotnet-kestrel', label: 'Order API', x: col(2), y: row(0.5), params: { vcpu: 4, cpuMsPerRequest: 4 } },
+      { id: 'inventory', componentId: 'dotnet-kestrel', label: 'Inventory service', x: col(3), y: row(0), params: { vcpu: 2, cpuMsPerRequest: 5, maxQueued: 300 } },
+      { id: 'db', componentId: 'postgresql', label: 'PostgreSQL', x: col(4), y: row(0.5), params: { vcpu: 4, queryMs: 3, maxConnections: 200 } },
+    ],
+    edges: [
+      { source: 'users', target: 'lb', latencyMs: 30 },
+      { source: 'lb', target: 'api' },
+      { source: 'api', target: 'inventory', latencyMs: 1, timeoutMs: 300, retries: 3, backoffMs: 50 },
+      { source: 'inventory', target: 'db', latencyMs: 1 },
+      { source: 'api', target: 'db', latencyMs: 1 },
     ],
   },
 ];

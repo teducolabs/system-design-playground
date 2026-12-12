@@ -4,7 +4,7 @@ import { componentOf, kindLabel, type NodeData } from '../../diagram/model';
 import { useDiagramStore } from '../../stores/useDiagramStore';
 import { useNodeLiveStats } from '../../stores/useLiveSimStore';
 import type { NodeLiveStats, NodeLiveStatus } from '../../simulation/types';
-import { formatCount, formatRate } from '../../simulation/format';
+import { formatCount, formatMs, formatRate } from '../../simulation/format';
 import { KindIcon, handleColor } from './ui';
 
 /** Card border by status (left color strip shows the type, border shows health) */
@@ -172,6 +172,12 @@ export const ComponentNode = memo(({ id, data, selected }: NodeProps<NodeData>) 
                 {live.memoryLimitMb !== undefined && live.memoryMb !== undefined && (
                   <Fact title="Memory used">mem {Math.round((live.memoryMb / live.memoryLimitMb) * 100)}%</Fact>
                 )}
+                {live.replicaLagMs !== undefined && (
+                  <Fact title="Replica lag behind the primary" tone={(live.staleReadRatio ?? 0) >= 0.01 ? 'bad' : 'muted'}>
+                    lag {formatMs(live.replicaLagMs)}
+                  </Fact>
+                )}
+                {(live.deadLetters ?? 0) >= 0.5 && <Fact tone="bad" title="Messages in the dead-letter queue">DLQ {formatCount(live.deadLetters)}</Fact>}
                 {live.errRps > 0.05 && <Fact tone="bad" title="Failed requests per second">✕ {formatRate(live.errRps)}</Fact>}
               </>
             )

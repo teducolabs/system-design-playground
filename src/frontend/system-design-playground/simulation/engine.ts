@@ -12,7 +12,9 @@
 import { MEMORY_KINDS, MESSAGING_KINDS, DATA_KINDS, FLUSHABLE_KINDS, queueWaitMs, specFor, type NodeSpec } from './models';
 import { createRng, exponential, normal, type Rng } from './random';
 import { loadMultiplier, type LoadProfileId } from './loadProfiles';
+import { nodeCost, totalCost } from './cost';
 import type {
+  CircuitState,
   EdgeLiveStats,
   GlobalLiveStats,
   NodeLiveStats,
@@ -50,6 +52,16 @@ const MAX_EVENTS = 500;
 const RECOVERY_SECONDS = 5;
 /** Roughly how many seconds a flushed cache needs to warm up again (time constant) */
 const CACHE_WARMUP_SECONDS = 30;
+/** Share of calls a half-open circuit lets through to test the target */
+const HALF_OPEN_SHARE = 0.1;
+/** How long a half-open circuit tests before deciding to close or open again */
+const HALF_OPEN_SECONDS = 3;
+/** A circuit only opens once the connection carries at least this much traffic, so a few unlucky calls don't trip it */
+const BREAKER_MIN_RPS = 1;
+/** Value of the load balancer's "algorithm" parameter for least connections (0 = round robin) */
+const LEAST_CONNECTIONS_ALGORITHM = 1;
+/** Highest share of replica lag compared with the idle lag (the primary at 98% busy) */
+const MAX_PRIMARY_BUSY = 0.98;
 const FAIL = -1;
 
 const SMOOTH_ALPHA = 1 - Math.exp(-TICK_SECONDS / SMOOTHING_SECONDS);
@@ -65,6 +77,8 @@ interface Smoothed {
   /** Messages in/out per second (queue, stream) */
   inflowRps: number;
   drainRps: number;
+  /** Failed messages delivered again per second (queue) */
+  redeliveryRps: number;
 }
 
 interface RuntimeEdge {
@@ -83,6 +97,48 @@ interface RuntimeEdge {
   lag: number;
   smoothRps: number;
   smoothResponseRps: number;
+  /** Least connections: smoothed share of the router's traffic */
+  lcShare: number;
+  /** Retry attempts sent this tick (req/s, included in flow) */
+  retryFlow: number;
+  /** Calls failed fast by an open circuit this tick (req/s, not in flow) */
+  shortCircuitFlow: number;
+  smoothRetryRps: number;
+  smoothShortCircuitRps: number;
+  circuit: CircuitState;
+  /** When the open circuit turns half-open, or when the half-open test ends */
+  circuitUntil: number;
+  /** Smoothed share of failed attempts while closed */
+  circuitFailure: number;
+  /** Half-open test: sum and count of failure shares */
+  probeFailure: number;
+  probeTicks: number;
+}
+
+/** What a caller sees when it calls through a connection, given the target's state and the connection's policy */
+interface CallOutcome {
+  /** Requests sent to the target per call, retries included (0 when the circuit is open) */
+  attempts: number;
+  /** Share of calls that end in an error after all retries */
+  err: number;
+  /** Mean time a call takes, retries and backoff included (ms) */
+  latency: number;
+  /** Share of calls not completed this tick */
+  notDone: number;
+  /** Share of single attempts that fail or time out - what a circuit breaker measures */
+  attemptFailure: number;
+  /** Share of calls let through by the circuit breaker */
+  pass: number;
+}
+
+/** Messages that failed and will become visible again in the queue */
+interface MessageBatch {
+  readyAt: number;
+  normal: number;
+  /** Poison messages: fail on every delivery */
+  poison: number;
+  /** Deliveries so far */
+  receives: number;
 }
 
 interface RuntimeNode {
@@ -139,6 +195,20 @@ interface RuntimeNode {
   memoryLimitMb: number;
   inflowRate: number;
   drainRate: number;
+  /** Rate limiter: tokens left in the bucket */
+  tokens: number;
+  /** Queue: failed messages waiting for their visibility timeout, then waiting for redelivery */
+  invisible: MessageBatch[];
+  ready: MessageBatch[];
+  /** Queue: messages in `invisible` + `ready` */
+  pendingRetry: number;
+  redeliveryRate: number;
+  deadLetters: number;
+  /** Whether "messages keep coming back" has been reported (queue without a dead-letter queue) */
+  loopReported: boolean;
+  /** Relational DB with replicas */
+  replicaLagMs: number;
+  staleReadRatio: number;
   smooth: Smoothed;
 }
 
@@ -150,7 +220,7 @@ interface Sample {
 }
 
 function emptySmooth(): Smoothed {
-  return { inRps: 0, okRps: 0, errRps: 0, rejectRps: 0, util: 0, inflowRps: 0, drainRps: 0 };
+  return { inRps: 0, okRps: 0, errRps: 0, rejectRps: 0, util: 0, inflowRps: 0, drainRps: 0, redeliveryRps: 0 };
 }
 
 function percentile(sorted: number[], q: number): number | null {
@@ -349,6 +419,17 @@ export class SimulationEngine {
         lag: keepState ? old.lag : 0,
         smoothRps: keepState ? old.smoothRps : 0,
         smoothResponseRps: keepState ? old.smoothResponseRps : 0,
+        lcShare: keepState ? old.lcShare : 0,
+        retryFlow: 0,
+        shortCircuitFlow: 0,
+        smoothRetryRps: keepState ? old.smoothRetryRps : 0,
+        smoothShortCircuitRps: keepState ? old.smoothShortCircuitRps : 0,
+        // A circuit breaker that was removed or added starts closed
+        circuit: keepState && (input.breakerErrorPct ?? 0) > 0 ? old.circuit : 'closed',
+        circuitUntil: keepState ? old.circuitUntil : 0,
+        circuitFailure: keepState ? old.circuitFailure : 0,
+        probeFailure: keepState ? old.probeFailure : 0,
+        probeTicks: keepState ? old.probeTicks : 0,
       };
       from.out.push(edge);
       to.in.push(edge);
@@ -370,6 +451,8 @@ export class SimulationEngine {
     for (const edge of this.edges) {
       edge.prevFlow = edge.flow;
       edge.flow = 0;
+      edge.retryFlow = 0;
+      edge.shortCircuitFlow = 0;
     }
 
     const totalUsers = this.sources.reduce((sum, node) => sum + node.input.params.users, 0);
@@ -398,6 +481,7 @@ export class SimulationEngine {
     for (let i = this.order.length - 1; i >= 0; i--) {
       this.computeTotals(this.order[i]);
     }
+    this.updateCircuits(t);
 
     this.collectSamples(t);
     this.smoothAll();
@@ -416,7 +500,14 @@ export class SimulationEngine {
     }
     const edges: Record<string, EdgeLiveStats> = {};
     for (const edge of this.edges) {
-      edges[edge.input.id] = { rps: edge.smoothRps, responseRps: edge.smoothResponseRps, async: edge.from.isMessaging };
+      edges[edge.input.id] = {
+        rps: edge.smoothRps,
+        responseRps: edge.smoothResponseRps,
+        async: edge.from.isMessaging,
+        retryRps: edge.smoothRetryRps,
+        shortCircuitRps: edge.smoothShortCircuitRps,
+        ...((edge.input.breakerErrorPct ?? 0) > 0 && !edge.from.isMessaging ? { circuit: edge.circuit } : {}),
+      };
     }
     return {
       time: this.time,
@@ -494,6 +585,15 @@ export class SimulationEngine {
       memoryLimitMb: 0,
       inflowRate: 0,
       drainRate: 0,
+      tokens: input.params.burst ?? 0,
+      invisible: [],
+      ready: [],
+      pendingRetry: 0,
+      redeliveryRate: 0,
+      deadLetters: 0,
+      loopReported: false,
+      replicaLagMs: 0,
+      staleReadRatio: 0,
       smooth: emptySmooth(),
     };
   }
@@ -701,7 +801,15 @@ export class SimulationEngine {
     if (spec.mode === 'infinite') {
       served = accepted;
     } else if (spec.mode === 'throttle') {
-      served = Math.min(accepted, spec.mu * TICK_SECONDS);
+      if (spec.burst > 0) {
+        // Token bucket: refills at the rate limit, holds up to `burst` spare requests for short spikes
+        const refill = spec.mu * TICK_SECONDS;
+        node.tokens = Math.min(spec.burst + refill, node.tokens + refill);
+        served = Math.min(accepted, node.tokens);
+        node.tokens -= served;
+      } else {
+        served = Math.min(accepted, spec.mu * TICK_SECONDS);
+      }
       rejected += accepted - served;
     } else {
       const total = node.queue + accepted;
@@ -756,6 +864,25 @@ export class SimulationEngine {
     node.errRate = (rejected + failed + lost) / TICK_SECONDS;
     node.errorFraction = arrivals > 0 ? clamp01((rejected + failed + lost) / arrivals) : failRate;
     if (lost > 0) node.errorFraction = 1;
+    if (node.input.kind === 'relationalDb') this.updateReplicaLag(node);
+  }
+
+  /**
+   * Replicas apply the primary's changes a little later. The busier the primary, the further behind they fall.
+   * A read that arrives readAfterWriteMs after the user's own write sees stale data if a replica serves it while
+   * the lag is longer than that (lag treated as exponentially distributed around its mean).
+   */
+  private updateReplicaLag(node: RuntimeNode): void {
+    const p = node.input.params;
+    if (!(p.readReplicas > 0)) {
+      node.replicaLagMs = 0;
+      node.staleReadRatio = 0;
+      return;
+    }
+    const busy = Math.min(node.loadRatio, MAX_PRIMARY_BUSY);
+    node.replicaLagMs = p.replicaLagMs / (1 - busy);
+    const replicaShare = p.readReplicas / (1 + p.readReplicas);
+    node.staleReadRatio = node.replicaLagMs > 0 ? replicaShare * Math.exp(-p.readAfterWriteMs / node.replicaLagMs) : 0;
   }
 
   /** Serverless: new instances must cold start; instances idle too long are reclaimed */
@@ -841,20 +968,149 @@ export class SimulationEngine {
           if (node.isSource || spec.routing === 'cdn') return 0;
           return node.out.length > 0 || okRate > 0 ? okRate : 0;
         }
+        const leastConnections =
+          node.input.kind === 'loadBalancer' && node.input.params.algorithm === LEAST_CONNECTIONS_ALGORITHM;
+        if (leastConnections) this.leastConnectionShares(targets);
         for (const edge of targets) {
-          edge.callProb = Math.max(edge.input.weight, 0) / totalWeight;
-          edge.flow += okRate * share * edge.callProb;
+          edge.callProb = leastConnections ? edge.lcShare : Math.max(edge.input.weight, 0) / totalWeight;
+          this.send(edge, okRate * share * edge.callProb);
         }
         return 0;
       }
       case 'callAll':
       case 'cache': {
         this.assignCallProbabilities(node);
-        for (const edge of node.out) edge.flow += okRate * edge.callProb;
+        for (const edge of node.out) this.send(edge, okRate * edge.callProb);
         return 0;
       }
       default:
         return 0;
+    }
+  }
+
+  /** Put `calls` per second on the connection; retries add attempts, an open circuit holds calls back */
+  private send(edge: RuntimeEdge, calls: number): void {
+    if (!(calls > 0)) return;
+    const outcome = this.callOutcome(edge);
+    edge.flow += calls * outcome.attempts;
+    edge.retryFlow += calls * Math.max(0, outcome.attempts - outcome.pass);
+    edge.shortCircuitFlow += calls * (1 - outcome.pass);
+  }
+
+  /**
+   * Least connections: each new request goes to the target with the fewest open requests. In steady state that
+   * keeps open requests equal across targets, so each target's share is proportional to weight / latency:
+   * a target that slows down (busy, small, injected latency) gets less. Smoothed to avoid flapping.
+   */
+  private leastConnectionShares(targets: RuntimeEdge[]): void {
+    const desired = targets.map((edge) => Math.max(edge.input.weight, 0) / Math.max(1, edge.input.latencyMs + edge.to.totalMs));
+    const total = desired.reduce((sum, value) => sum + value, 0);
+    let sum = 0;
+    targets.forEach((edge, i) => {
+      const target = total > 0 ? desired[i] / total : 1 / targets.length;
+      edge.lcShare = edge.lcShare > 0 ? edge.lcShare + SMOOTH_ALPHA * (target - edge.lcShare) : target;
+      sum += edge.lcShare;
+    });
+    for (const edge of targets) edge.lcShare = sum > 0 ? edge.lcShare / sum : 1 / targets.length;
+  }
+
+  private circuitPass(edge: RuntimeEdge): number {
+    if (edge.circuit === 'open') return 0;
+    if (edge.circuit === 'halfOpen') return HALF_OPEN_SHARE;
+    return 1;
+  }
+
+  /**
+   * Expected result of one call through the connection.
+   * A single attempt fails when the target errors or answers later than the timeout (latency treated as
+   * exponential around the target's mean). Failed attempts are retried with exponential backoff; every retry is
+   * one more request for the target. Without a policy this is exactly the target's own error and latency.
+   */
+  private callOutcome(edge: RuntimeEdge): CallOutcome {
+    const policy = edge.input;
+    const target = edge.to;
+    const latencyMs = policy.latencyMs + target.totalMs;
+    const timeoutMs = policy.timeoutMs && policy.timeoutMs > 0 ? policy.timeoutMs : Infinity;
+    const timedOut = Number.isFinite(timeoutMs) && latencyMs > 0 ? Math.exp(-timeoutMs / latencyMs) : 0;
+    const attemptFailure = 1 - (1 - target.totalErr) * (1 - timedOut);
+    const retries = edge.from.isMessaging ? 0 : Math.max(0, Math.floor(policy.retries ?? 0));
+    const backoffMs = Math.max(0, policy.backoffMs ?? 0);
+    const attemptMs = Math.min(latencyMs, timeoutMs);
+
+    let reach = 1;
+    let attempts = 0;
+    let latency = 0;
+    for (let k = 0; k <= retries; k++) {
+      if (k > 0) {
+        reach *= attemptFailure;
+        latency += reach * backoffMs * 2 ** (k - 1);
+      }
+      attempts += reach;
+      latency += reach * attemptMs;
+    }
+    const err = reach * attemptFailure;
+    const withPolicy = retries > 0 || Number.isFinite(timeoutMs);
+    const notDone = withPolicy ? Math.max(err, (1 - target.totalDone) * reach) : 1 - target.totalDone;
+
+    const pass = this.circuitPass(edge);
+    return {
+      attempts: pass * attempts,
+      err: 1 - pass * (1 - err),
+      latency: pass * latency,
+      notDone: 1 - pass * (1 - notDone),
+      attemptFailure,
+      pass,
+    };
+  }
+
+  /**
+   * Circuit breaker per connection: closed while the failure share stays under the threshold; open = fail fast
+   * for breakerOpenSec; then half-open lets a few calls through and closes again only if they succeed.
+   */
+  private updateCircuits(t: number): void {
+    for (const edge of this.edges) {
+      const threshold = (edge.input.breakerErrorPct ?? 0) / 100;
+      if (!(threshold > 0) || edge.from.isMessaging) {
+        edge.circuit = 'closed';
+        continue;
+      }
+      const failure = this.callOutcome(edge).attemptFailure;
+      const name = `${edge.from.input.label} → ${edge.to.input.label}`;
+      const openFor = Math.max(1, edge.input.breakerOpenSec ?? 10);
+      switch (edge.circuit) {
+        case 'closed':
+          if (edge.flow > 0) edge.circuitFailure += SMOOTH_ALPHA * (failure - edge.circuitFailure);
+          if (edge.smoothRps >= BREAKER_MIN_RPS && edge.circuitFailure >= threshold) {
+            edge.circuit = 'open';
+            edge.circuitUntil = t + openFor;
+            this.emit('circuit', 'warning', `${name}: circuit opened (${Math.round(edge.circuitFailure * 100)}% of calls failing) — failing fast for ${openFor}s`, edge.to.input.id);
+          }
+          break;
+        case 'open':
+          if (t >= edge.circuitUntil) {
+            edge.circuit = 'halfOpen';
+            edge.circuitUntil = t + HALF_OPEN_SECONDS;
+            edge.probeFailure = 0;
+            edge.probeTicks = 0;
+          }
+          break;
+        case 'halfOpen': {
+          edge.probeFailure += failure;
+          edge.probeTicks += 1;
+          if (t < edge.circuitUntil) break;
+          const measured = edge.probeTicks > 0 ? edge.probeFailure / edge.probeTicks : 0;
+          if (measured < threshold) {
+            edge.circuit = 'closed';
+            edge.circuitFailure = measured;
+            this.emit('circuit', 'info', `${name}: test calls succeeded — circuit closed`, edge.to.input.id);
+          } else {
+            edge.circuit = 'open';
+            edge.circuitUntil = t + openFor;
+            this.emit('circuit', 'warning', `${name}: test calls still failing — circuit open again`, edge.to.input.id);
+          }
+          break;
+        }
+      }
     }
   }
 
@@ -908,19 +1164,23 @@ export class SimulationEngine {
     for (const edge of node.out) edge.callProb = 0;
 
     if (spec.routing === 'queue') {
-      const free = Math.max(0, p.maxDepth - node.queue);
+      this.releaseInvisible(node);
+      const free = Math.max(0, p.maxDepth - node.queue - node.pendingRetry);
       accepted = Math.min(arrivals, free);
       node.queue += accepted;
       const capacity = consumers.reduce((sum, edge) => sum + consumerCapacity(edge), 0);
-      const drainRate = Math.min(node.queue / TICK_SECONDS, capacity, p.maxReceivesPerSecond);
-      node.queue -= drainRate * TICK_SECONDS;
-      if (node.queue < 1e-9) node.queue = 0;
+      const readyCount = node.ready.reduce((sum, batch) => sum + batch.normal + batch.poison, 0);
+      const drainRate = Math.min((node.queue + readyCount) / TICK_SECONDS, capacity, p.maxReceivesPerSecond);
       for (const edge of consumers) {
         edge.callProb = capacity > 0 ? consumerCapacity(edge) / capacity : 0;
         edge.flow += drainRate * edge.callProb;
       }
+      // Share of deliveries the consumers fail (their own errors and their downstream's)
+      const consumerFailure = consumers.reduce((sum, edge) => sum + edge.callProb * edge.to.totalErr, 0);
+      this.deliver(node, drainRate * TICK_SECONDS, consumerFailure, clamp01(faults?.poisonRate ?? 0));
+      if (node.queue < 1e-9) node.queue = 0;
       node.drainRate = drainRate;
-      util = node.queue / p.maxDepth;
+      util = (node.queue + node.pendingRetry) / p.maxDepth;
     } else {
       accepted = Math.min(arrivals, spec.mu * TICK_SECONDS);
       util = spec.mu > 0 ? accepted / (spec.mu * TICK_SECONDS) : 1;
@@ -966,6 +1226,74 @@ export class SimulationEngine {
     node.ownMs = spec.serviceMs + (faults?.addedLatencyMs ?? 0);
   }
 
+  /** Failed messages whose visibility timeout has expired can be received again */
+  private releaseInvisible(node: RuntimeNode): void {
+    const t = this.time;
+    while (node.invisible.length > 0 && node.invisible[0].readyAt <= t + 1e-9) {
+      node.ready.push(node.invisible.shift()!);
+    }
+  }
+
+  /**
+   * Hand `count` messages to the consumers: messages coming back after a failure first, then new ones.
+   * A delivery fails with the consumers' failure share; poison messages always fail. A failed message becomes
+   * visible again after the visibility timeout, until it has been received maxReceiveCount times: then it moves
+   * to the dead-letter queue. Without a dead-letter queue (maxReceiveCount = 0) it comes back forever.
+   */
+  private deliver(node: RuntimeNode, count: number, consumerFailure: number, poisonRate: number): void {
+    const p = node.input.params;
+    const t = this.time;
+    let left = count;
+    let redelivered = 0;
+    const deadBefore = node.deadLetters;
+    const failedBatches = new Map<number, { normal: number; poison: number }>();
+    const fail = (normal: number, poison: number, receives: number) => {
+      const failedNormal = normal * consumerFailure;
+      if (failedNormal + poison <= 0) return;
+      if (p.maxReceiveCount > 0 && receives >= p.maxReceiveCount) {
+        node.deadLetters += failedNormal + poison;
+        return;
+      }
+      const batch = failedBatches.get(receives) ?? { normal: 0, poison: 0 };
+      batch.normal += failedNormal;
+      batch.poison += poison;
+      failedBatches.set(receives, batch);
+    };
+
+    while (left > 1e-9 && node.ready.length > 0) {
+      const batch = node.ready[0];
+      const size = batch.normal + batch.poison;
+      const take = Math.min(left, size);
+      const share = size > 0 ? take / size : 0;
+      const normal = batch.normal * share;
+      const poison = batch.poison * share;
+      batch.normal -= normal;
+      batch.poison -= poison;
+      if (batch.normal + batch.poison <= 1e-9) node.ready.shift();
+      left -= take;
+      redelivered += take;
+      fail(normal, poison, batch.receives + 1);
+    }
+    const fresh = Math.min(left, node.queue);
+    node.queue -= fresh;
+    fail(fresh * (1 - poisonRate), fresh * poisonRate, 1);
+
+    const readyAt = t + Math.max(0, p.visibilityTimeoutSec);
+    for (const [receives, batch] of failedBatches) {
+      node.invisible.push({ readyAt, normal: batch.normal, poison: batch.poison, receives });
+    }
+    node.pendingRetry = [...node.invisible, ...node.ready].reduce((sum, batch) => sum + batch.normal + batch.poison, 0);
+    node.redeliveryRate = redelivered / TICK_SECONDS;
+
+    if (deadBefore < 0.5 && node.deadLetters >= 0.5) {
+      this.emit('deadLetter', 'warning', `${node.input.label}: messages failed ${p.maxReceiveCount} times and moved to the dead-letter queue`, node.input.id);
+    }
+    if (!node.loopReported && p.maxReceiveCount <= 0 && node.pendingRetry >= 10 && poisonRate > 0) {
+      node.loopReported = true;
+      this.emit('deadLetter', 'warning', `${node.input.label}: messages that always fail keep coming back — no dead-letter queue`, node.input.id);
+    }
+  }
+
   // ---------- End-to-end latency and errors ----------
 
   private computeTotals(node: RuntimeNode): void {
@@ -988,13 +1316,14 @@ export class SimulationEngine {
       const share = routing === 'cdn' ? 1 - node.spec.hitRatio : 1;
       let childLatency = 0;
       let childError = 0;
+      let childDone = 0;
       for (const edge of node.out) {
         if (edge.callProb <= 0) continue;
-        childLatency += edge.callProb * (edge.input.latencyMs + edge.to.totalMs);
-        childError += edge.callProb * edge.to.totalErr;
+        const call = this.callOutcome(edge);
+        childLatency += edge.callProb * call.latency;
+        childError += edge.callProb * call.err;
+        childDone += edge.callProb * (1 - call.notDone);
       }
-      let childDone = 0;
-      for (const edge of node.out) if (edge.callProb > 0) childDone += edge.callProb * edge.to.totalDone;
       latency = own + share * childLatency;
       error = 1 - (1 - e) * (1 - share * childError);
       const targets = node.out.some((edge) => edge.callProb > 0);
@@ -1003,10 +1332,11 @@ export class SimulationEngine {
       let okProbability = 1;
       for (const edge of node.out) {
         if (edge.callProb <= 0) continue;
-        latency += edge.callProb * (edge.input.latencyMs + edge.to.totalMs);
+        const call = this.callOutcome(edge);
+        latency += edge.callProb * call.latency;
         if (edge.hard) {
-          okProbability *= 1 - edge.callProb * edge.to.totalErr;
-          done *= 1 - edge.callProb * (1 - edge.to.totalDone);
+          okProbability *= 1 - edge.callProb * call.err;
+          done *= 1 - edge.callProb * call.notDone;
         }
       }
       error = 1 - (1 - e) * okProbability;
@@ -1059,6 +1389,27 @@ export class SimulationEngine {
     return serviceMs > 0 ? serviceMs * (0.5 + exponential(this.rng, 0.5)) : 0;
   }
 
+  /** One sampled call through a connection, with its circuit breaker, timeout and retries; returns the time it took or FAIL */
+  private sampleCall(edge: RuntimeEdge, depth: number): number {
+    const pass = this.circuitPass(edge);
+    if (pass < 1 && this.rng() >= pass) return FAIL;
+    const policy = edge.input;
+    const timeoutMs = policy.timeoutMs && policy.timeoutMs > 0 ? policy.timeoutMs : Infinity;
+    const retries = Math.max(0, Math.floor(policy.retries ?? 0));
+    const backoffMs = Math.max(0, policy.backoffMs ?? 0);
+    let elapsed = 0;
+    for (let k = 0; k <= retries; k++) {
+      if (k > 0) elapsed += backoffMs * 2 ** (k - 1);
+      const child = this.sampleNode(edge.to, depth);
+      if (child !== FAIL) {
+        const took = child + policy.latencyMs;
+        if (took <= timeoutMs) return elapsed + took;
+        elapsed += timeoutMs;
+      }
+    }
+    return FAIL;
+  }
+
   private sampleNode(node: RuntimeNode, depth: number): number {
     if (depth > MAX_SAMPLE_DEPTH) return 0;
     if (node.down) return FAIL;
@@ -1078,9 +1429,9 @@ export class SimulationEngine {
           if (edge.callProb <= 0) continue;
           pick -= edge.callProb;
           if (pick <= 0) {
-            const child = this.sampleNode(edge.to, depth + 1);
+            const child = this.sampleCall(edge, depth + 1);
             if (child === FAIL) return FAIL;
-            latency += child + edge.input.latencyMs;
+            latency += child;
             break;
           }
         }
@@ -1090,12 +1441,12 @@ export class SimulationEngine {
       case 'cache': {
         for (const edge of node.out) {
           if (edge.callProb <= 0 || this.rng() >= edge.callProb) continue;
-          const child = this.sampleNode(edge.to, depth + 1);
+          const child = this.sampleCall(edge, depth + 1);
           if (child === FAIL) {
             if (edge.hard) return FAIL;
             continue;
           }
-          latency += child + edge.input.latencyMs;
+          latency += child;
         }
         break;
       }
@@ -1118,12 +1469,15 @@ export class SimulationEngine {
       s.util += a * (node.utilization - s.util);
       s.inflowRps += a * (node.inflowRate - s.inflowRps);
       s.drainRps += a * (node.drainRate - s.drainRps);
+      s.redeliveryRps += a * (node.redeliveryRate - s.redeliveryRps);
     }
     for (const edge of this.edges) {
       edge.smoothRps += a * (edge.flow - edge.smoothRps);
       // Returning responses = downstream requests × fraction completed successfully downstream
       const response = edge.from.isMessaging ? 0 : edge.flow * Math.min(1, Math.max(0, 1 - edge.to.totalErr));
       edge.smoothResponseRps += a * (response - edge.smoothResponseRps);
+      edge.smoothRetryRps += a * (edge.retryFlow - edge.smoothRetryRps);
+      edge.smoothShortCircuitRps += a * (edge.shortCircuitFlow - edge.smoothShortCircuitRps);
     }
     for (const source of this.sources) {
       source.latencyEstimateMs += a * (source.totalMs - source.latencyEstimateMs);
@@ -1200,7 +1554,12 @@ export class SimulationEngine {
       p95LatencyMs: percentile(latencies, 0.95),
       p99LatencyMs: percentile(latencies, 0.99),
       inFlight: g.inFlight,
+      costPerMonth: this.order.reduce((sum, node) => sum + this.costOf(node), 0),
     };
+  }
+
+  private costOf(node: RuntimeNode): number {
+    return totalCost(nodeCost(node.input.kind, node.input.params, { inRps: node.smooth.inRps, instances: node.instances }));
   }
 
   private pushSeriesPoint(): void {
@@ -1237,6 +1596,9 @@ export class SimulationEngine {
     else if (spec.mode !== 'infinite' && spec.routing !== 'queue' && s.util >= 0.9) alert = spec.saturatedAlert;
     else if (Number.isFinite(spec.connectionLimit) && s.util >= 0.9) alert = spec.saturatedAlert;
     else if (memoryRatio >= 0.85) alert = 'Memory pressure';
+    else if (node.deadLetters >= 0.5) alert = `Dead-letter queue: ${Math.round(node.deadLetters)} messages`;
+    else if (s.redeliveryRps > 0.5) alert = 'Failed messages coming back';
+    else if (node.staleReadRatio >= 0.01) alert = 'Replicas lagging — stale reads';
     else if (node.isSource && node.out.length === 0) alert = 'Not connected';
     else if (spec.routing === 'split' && !node.isSource && node.out.length === 0 && s.inRps > 0.01) alert = 'No targets connected';
 
@@ -1257,6 +1619,7 @@ export class SimulationEngine {
       utilizationLabel: node.isSource ? 'Users busy' : spec.utilizationLabel,
       queue: node.queue,
       latencyMs: node.ownMs,
+      costPerMonth: this.costOf(node),
     };
     if (node.memoryLimitMb > 0) {
       stats.memoryMb = node.memoryMb;
@@ -1266,7 +1629,15 @@ export class SimulationEngine {
       stats.instances = node.instances;
       stats.pendingInstances = node.pending.reduce((sum, batch) => sum + batch.count, 0);
     }
-    if (node.isMessaging) stats.backlog = node.queue;
+    if (node.isMessaging) stats.backlog = node.queue + node.pendingRetry;
+    if (spec.routing === 'queue') {
+      stats.redeliveryRps = s.redeliveryRps;
+      stats.deadLetters = node.deadLetters;
+    }
+    if (node.input.kind === 'relationalDb' && node.input.params.readReplicas > 0) {
+      stats.replicaLagMs = node.replicaLagMs;
+      stats.staleReadRatio = node.staleReadRatio;
+    }
     return stats;
   }
 }

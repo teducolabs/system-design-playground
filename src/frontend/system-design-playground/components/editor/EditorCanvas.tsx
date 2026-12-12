@@ -7,6 +7,7 @@ import ReactFlow, {
   getTransformForBounds,
   useReactFlow,
   type Connection,
+  type EdgeMouseHandler,
   type NodeMouseHandler,
 } from 'reactflow';
 import { LIBRARY_DRAG_MIME } from '../../catalog';
@@ -37,6 +38,7 @@ export const EditorCanvas: React.FC = () => {
   const connect = useDiagramStore((s) => s.connect);
   const addComponent = useDiagramStore((s) => s.addComponent);
   const selectNode = useDiagramStore((s) => s.selectNode);
+  const selectEdge = useDiagramStore((s) => s.selectEdge);
   const duplicateNode = useDiagramStore((s) => s.duplicateNode);
   const viewRequest = useLiveSimStore((s) => s.viewRequest);
   const { screenToFlowPosition, setViewport, getNodes } = useReactFlow();
@@ -94,6 +96,7 @@ export const EditorCanvas: React.FC = () => {
   }, []);
 
   const onNodeClick: NodeMouseHandler = useCallback((_event, node) => selectNode(node.id), [selectNode]);
+  const onEdgeClick: EdgeMouseHandler = useCallback((_event, edge) => selectEdge(edge.id), [selectEdge]);
 
   return (
     <div ref={wrapper} id={CANVAS_ELEMENT_ID} className="absolute inset-0" onDrop={onDrop} onDragOver={onDragOver}>
@@ -107,6 +110,7 @@ export const EditorCanvas: React.FC = () => {
         onConnect={onConnect}
         isValidConnection={isValidConnection}
         onNodeClick={onNodeClick}
+        onEdgeClick={onEdgeClick}
         onPaneClick={() => selectNode(null)}
         deleteKeyCode={['Delete', 'Backspace']}
         minZoom={0.15}

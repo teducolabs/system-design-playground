@@ -35,3 +35,12 @@ export function formatSimTime(seconds: number): string {
   const rest = Math.floor(seconds % 60);
   return `${minutes}m ${rest.toString().padStart(2, '0')}s`;
 }
+
+/** Monthly cost in USD: "$12", "$1.4k", "$23k" */
+export function formatCost(usd: number | null | undefined): string {
+  if (usd === null || usd === undefined || !Number.isFinite(usd)) return '—';
+  if (usd >= 10_000) return `$${(usd / 1000).toFixed(0)}k`;
+  if (usd >= 1000) return `$${(usd / 1000).toFixed(1)}k`;
+  if (usd >= 10) return `$${usd.toFixed(0)}`;
+  return `$${usd.toFixed(2)}`;
+}

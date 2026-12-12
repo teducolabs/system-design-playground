@@ -18,6 +18,7 @@ import {
   type ParamValues,
 } from '../catalog';
 import { ZONES, type ZoneId } from '../simulation/types';
+import { compactEdgeParams, type EdgeParams } from '../catalog/edgeParams';
 
 export const DIAGRAM_SCHEMA_VERSION = 2;
 
@@ -38,14 +39,15 @@ export interface DiagramNode {
   position: Position;
 }
 
-export interface DiagramEdge {
+/**
+ * Directed connection: source calls target. Optional numbers, only stored when they differ from the default
+ * (see catalog/edgeParams.ts): weight (load split, default 1), latencyMs (network, default 0) and the caller's
+ * resilience policy - timeoutMs, retries, backoffMs, breakerErrorPct, breakerOpenSec.
+ */
+export interface DiagramEdge extends Partial<EdgeParams> {
   id: string;
   source: string;
   target: string;
-  /** Load-split weight when the source node is a router / traffic source; defaults to 1 */
-  weight?: number;
-  /** Network latency of the connection (ms); defaults to 0 */
-  latencyMs?: number;
 }
 
 export interface Diagram {
@@ -63,10 +65,7 @@ export interface NodeData {
   zone?: ZoneId;
 }
 
-export interface EdgeData {
-  weight?: number;
-  latencyMs?: number;
-}
+export type EdgeData = Partial<EdgeParams>;
 
 export type FlowNode = Node<NodeData>;
 export type FlowEdge = Edge<EdgeData>;
@@ -130,10 +129,7 @@ export function toFlowEdge(edge: DiagramEdge): FlowEdge {
     target: edge.target,
     type: EDGE_TYPE,
     markerEnd: EDGE_MARKER,
-    data: {
-      ...(edge.weight !== undefined ? { weight: edge.weight } : {}),
-      ...(edge.latencyMs !== undefined ? { latencyMs: edge.latencyMs } : {}),
-    },
+    data: compactEdgeParams(edge),
   };
 }
 
@@ -153,8 +149,7 @@ export function fromFlow(nodes: FlowNode[], edges: FlowEdge[]): Diagram {
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      ...(edge.data?.weight !== undefined ? { weight: edge.data.weight } : {}),
-      ...(edge.data?.latencyMs !== undefined ? { latencyMs: edge.data.latencyMs } : {}),
+      ...compactEdgeParams(edge.data),
     })),
   };
 }
@@ -250,6 +245,7 @@ function parseEdge(raw: unknown, nodeIds: Set<string>): DiagramEdge | null {
   const edge = asRecord(raw);
   if (typeof edge.source !== 'string' || typeof edge.target !== 'string') return null;
   if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target) || edge.source === edge.target) return null;
+  // The legacy format kept connection properties in "data" (React Flow) under older names
   const legacy = asRecord(edge.data);
   const weight = asNumber(edge.weight) ?? asNumber(legacy.weight) ?? asNumber(legacy.trafficWeight);
   const latencyMs = asNumber(edge.latencyMs) ?? asNumber(legacy.latencyMs) ?? asNumber(legacy.networkLatency);
@@ -257,8 +253,7 @@ function parseEdge(raw: unknown, nodeIds: Set<string>): DiagramEdge | null {
     id: typeof edge.id === 'string' && edge.id ? edge.id : edgeId(edge.source, edge.target),
     source: edge.source,
     target: edge.target,
-    ...(weight !== undefined && weight > 0 && weight !== 1 ? { weight } : {}),
-    ...(latencyMs !== undefined && latencyMs > 0 ? { latencyMs } : {}),
+    ...compactEdgeParams({ ...legacy, ...edge, weight, latencyMs }),
   };
 }
 

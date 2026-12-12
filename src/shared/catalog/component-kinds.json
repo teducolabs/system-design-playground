@@ -118,6 +118,27 @@
           "unit": "ms",
           "step": 0.1,
           "headline": true
+        },
+        {
+          "key": "algorithm",
+          "label": "Algorithm",
+          "group": "Routing",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "integer": true,
+          "headline": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "Round robin"
+            },
+            {
+              "value": 1,
+              "label": "Least connections"
+            }
+          ],
+          "help": "Round robin splits traffic by connection weight, whatever each target's state. Least connections sends new requests to the target with the fewest open requests, so slow or small targets get less."
         }
       ]
     },
@@ -146,6 +167,16 @@
           "unit": "ms",
           "step": 0.1,
           "headline": true
+        },
+        {
+          "key": "burst",
+          "label": "Burst",
+          "group": "Limits",
+          "default": 0,
+          "min": 0,
+          "unit": "req",
+          "integer": true,
+          "help": "Token bucket size: how many requests above the rate limit are let through after a quiet period. 0 = a strict limit per second."
         }
       ]
     },
@@ -510,6 +541,26 @@
           "min": 1,
           "unit": "GB",
           "integer": true
+        },
+        {
+          "key": "replicaLagMs",
+          "label": "Replica lag (idle)",
+          "group": "Scaling",
+          "default": 20,
+          "min": 0,
+          "unit": "ms",
+          "integer": true,
+          "help": "How far read replicas trail the primary when it is idle. The lag grows as the primary gets busier."
+        },
+        {
+          "key": "readAfterWriteMs",
+          "label": "Read after write",
+          "group": "Scaling",
+          "default": 1000,
+          "min": 0,
+          "unit": "ms",
+          "integer": true,
+          "help": "How soon users read back what they just wrote. A read served by a replica that is further behind returns stale data."
         }
       ]
     },
@@ -758,6 +809,15 @@
           "min": 0,
           "unit": "s",
           "integer": true
+        },
+        {
+          "key": "maxReceiveCount",
+          "label": "Max receives",
+          "group": "Limits",
+          "default": 0,
+          "min": 0,
+          "integer": true,
+          "help": "Move a message to the dead-letter queue after this many failed deliveries. 0 = no dead-letter queue: failed messages come back forever."
         }
       ]
     },

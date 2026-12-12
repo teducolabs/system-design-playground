@@ -1,6 +1,7 @@
 import { findComponent, resolveParams } from '../catalog';
 import { DIAGRAM_SCHEMA_VERSION, type Diagram } from '../diagram/model';
 import type { ArchitectureTemplate } from './templates';
+import { compactEdgeParams } from '../catalog/edgeParams';
 
 /** Build a diagram (schema v2) from a template */
 export function buildTemplateDiagram(template: ArchitectureTemplate): Diagram {
@@ -23,8 +24,7 @@ export function buildTemplateDiagram(template: ArchitectureTemplate): Diagram {
       id: `edge_${edge.source}__${edge.target}`,
       source: edge.source,
       target: edge.target,
-      ...(edge.weight !== undefined ? { weight: edge.weight } : {}),
-      ...(edge.latencyMs !== undefined ? { latencyMs: edge.latencyMs } : {}),
+      ...compactEdgeParams(edge),
     })),
   };
 }

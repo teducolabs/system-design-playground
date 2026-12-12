@@ -1,54 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, Copy, Eraser, Skull, Trash2, X, Zap } from 'lucide-react';
+import { Bug, Clock, Copy, Eraser, Skull, Trash2, X, Zap } from 'lucide-react';
 import { getKind, resolveParams, sanitizeParam, type ParamDefinition } from '../../catalog';
 import { componentOf, type FlowNode } from '../../diagram/model';
 import { useDiagramStore } from '../../stores/useDiagramStore';
-import { useLiveSimStore, useNodeFaults } from '../../stores/useLiveSimStore';
+import { useLiveSimStore, useNodeFaults, useNodeLiveStats } from '../../stores/useLiveSimStore';
+import { nodeCost } from '../../simulation/cost';
+import { formatCost, formatCount, formatMs, formatPercent, formatRate } from '../../simulation/format';
 import { ZONES, type ZoneId } from '../../simulation/types';
 import { FLUSHABLE_KINDS } from '../../simulation/models';
 import { GROUPS } from '../../catalog';
 import { KindIcon, SectionTitle } from './ui';
+import { NumberField } from './ParamField';
 
 const ADDED_LATENCY_MS = 200;
 const INJECTED_FAIL_RATE = 0.1;
+const INJECTED_POISON_RATE = 0.05;
 const groupLabel = new Map(GROUPS.map((g) => [g.id, g.label]));
-
-/** Number input: keeps a draft while typing and commits only on blur/Enter, so min/max clamping does not interrupt the user mid-edit */
-const NumberField: React.FC<{ definition: ParamDefinition; value: number; onCommit: (value: number) => void }> = ({ definition, value, onCommit }) => {
-  const [draft, setDraft] = useState(String(value));
-  useEffect(() => setDraft(String(value)), [value]);
-  const commit = () => {
-    const parsed = Number(draft);
-    if (draft.trim() === '' || !Number.isFinite(parsed)) setDraft(String(value));
-    else onCommit(parsed);
-  };
-  return (
-    <div className="flex items-center justify-between gap-3 py-1">
-      <label htmlFor={`param-${definition.key}`} className="text-[13px] text-gray-700" title={definition.help}>
-        {definition.label}
-      </label>
-      <div className="relative w-[104px] shrink-0">
-        <input
-          id={`param-${definition.key}`}
-          type="number"
-          inputMode="decimal"
-          min={definition.min}
-          max={definition.max}
-          step={definition.step ?? (definition.integer ? 1 : 'any')}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-            if (e.key === 'Escape') setDraft(String(value));
-          }}
-          className={`w-full h-8 rounded-lg border border-border bg-white pl-2.5 ${definition.unit ? 'pr-9' : 'pr-2.5'} text-[13px] text-ink tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/10`}
-        />
-        {definition.unit && <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-gray-400 pointer-events-none">{definition.unit}</span>}
-      </div>
-    </div>
-  );
-};
 
 const FaultChip: React.FC<{ active: boolean; danger?: boolean; onClick: () => void; children: React.ReactNode }> = ({ active, danger, onClick, children }) => (
   <button
@@ -69,6 +36,44 @@ const FaultChip: React.FC<{ active: boolean; danger?: boolean; onClick: () => vo
   </button>
 );
 
+const Row: React.FC<{ label: string; value: string; tone?: 'warn' | 'bad' }> = ({ label, value, tone }) => (
+  <div className="flex items-center justify-between py-0.5 text-[12px]">
+    <span className="text-gray-600">{label}</span>
+    <span className={`tabular-nums font-medium ${tone === 'bad' ? 'text-red-600' : tone === 'warn' ? 'text-amber-700' : 'text-ink'}`}>{value}</span>
+  </div>
+);
+
+/** Estimated monthly cost (fixed capacity + usage at the live load) and the live numbers of the newer models */
+const CostAndHealth: React.FC<{
+  kind: FlowNode['data']['kind'];
+  params: Record<string, number>;
+  live: ReturnType<typeof useNodeLiveStats>;
+}> = ({ kind, params, live }) => {
+  const idle = nodeCost(kind, params, { inRps: 0, instances: params.instances ?? 1 });
+  const stale = live?.staleReadRatio ?? 0;
+  return (
+    <section>
+      <SectionTitle>Cost and health</SectionTitle>
+      <Row label="Fixed cost" value={`${formatCost(idle.fixed)}/mo`} />
+      {live && (
+        <>
+          <Row label="At current load" value={`${formatCost(live.costPerMonth)}/mo`} />
+          <Row label="Incoming" value={formatRate(live.inRps)} />
+        </>
+      )}
+      {live?.replicaLagMs !== undefined && (
+        <>
+          <Row label="Replica lag" value={formatMs(live.replicaLagMs)} tone={live.replicaLagMs > (params.readAfterWriteMs ?? 1000) ? 'bad' : undefined} />
+          <Row label="Stale reads" value={formatPercent(stale)} tone={stale > 0.05 ? 'bad' : stale > 0.005 ? 'warn' : undefined} />
+        </>
+      )}
+      {live?.redeliveryRps !== undefined && <Row label="Redelivered" value={formatRate(live.redeliveryRps)} tone={live.redeliveryRps > 0 ? 'warn' : undefined} />}
+      {live?.deadLetters !== undefined && <Row label="Dead letters" value={formatCount(live.deadLetters)} tone={live.deadLetters > 0 ? 'warn' : undefined} />}
+      <p className="mt-1 text-[11px] text-gray-400">Rough public-cloud list prices in USD, for comparing designs, not a quote.</p>
+    </section>
+  );
+};
+
 /** Right-hand inspector content when a node is selected */
 export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
   const updateNode = useDiagramStore((s) => s.updateNode);
@@ -79,6 +84,7 @@ export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
   const setFault = useLiveSimStore((s) => s.setFault);
   const flushCache = useLiveSimStore((s) => s.flushCache);
   const simStopped = useLiveSimStore((s) => s.status === 'stopped');
+  const live = useNodeLiveStats(node.id);
   const [labelDraft, setLabelDraft] = useState(node.data.label);
   useEffect(() => setLabelDraft(node.data.label), [node.id, node.data.label]);
 
@@ -162,6 +168,15 @@ export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
                 <Zap className="w-3.5 h-3.5" />
                 Fail {INJECTED_FAIL_RATE * 100}%
               </FaultChip>
+              {kind === 'queue' && (
+                <FaultChip
+                  active={(faults?.poisonRate ?? 0) > 0}
+                  onClick={() => setFault(node.id, { poisonRate: faults?.poisonRate ? undefined : INJECTED_POISON_RATE })}
+                >
+                  <Bug className="w-3.5 h-3.5" />
+                  Poison {INJECTED_POISON_RATE * 100}%
+                </FaultChip>
+              )}
               {FLUSHABLE_KINDS.has(kind) && (
                 <button
                   type="button"
@@ -177,6 +192,8 @@ export const PropertiesPanel: React.FC<{ node: FlowNode }> = ({ node }) => {
             </div>
           </section>
         )}
+
+        {!isSource && <CostAndHealth kind={kind} params={resolveParams(kind, component, params)} live={live} />}
 
         {Object.entries(groups).map(([group, defs]) => (
           <section key={group}>

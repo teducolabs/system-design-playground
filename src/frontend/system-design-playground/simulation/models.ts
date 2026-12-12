@@ -37,6 +37,8 @@ export interface NodeSpec {
   queueCap: number;
   /** Maximum concurrent connections; excess is rejected */
   connectionLimit: number;
+  /** Throttle mode: token bucket size above the rate (requests); 0 = strict limit per second */
+  burst: number;
   /** Intrinsic error rate */
   failRate: number;
   routing: Routing;
@@ -93,6 +95,7 @@ function base(overrides: Partial<NodeSpec>): NodeSpec {
     serviceMs: 0,
     queueCap: 0,
     connectionLimit: Infinity,
+    burst: 0,
     failRate: 0,
     routing: 'callAll',
     hitRatio: 0,
@@ -144,6 +147,7 @@ export function specFor(kind: ComponentKindId, p: ParamValues, ctx: ModelContext
       return base({
         mode: 'throttle',
         mu: p.rateLimitPerSecond,
+        burst: p.burst,
         servers: Infinity,
         routing: 'split',
         serviceMs: p.overheadMs,

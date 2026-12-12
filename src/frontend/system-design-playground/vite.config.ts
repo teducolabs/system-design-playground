@@ -26,8 +26,6 @@ export default defineConfig(({ mode }) => {
       },
       test: {
         include: ['**/*.test.ts'],
-        // exportK6.test.ts was written for jest and has never run (the repo has no test runner yet);
-        // one case in it is out of date with the current code - fix it separately before re-enabling
         exclude: ['node_modules/**', 'dist/**'],
       }
     };

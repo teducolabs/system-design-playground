@@ -34,7 +34,7 @@ export type ComponentKindId = (typeof COMPONENT_KIND_IDS)[number];
 /** General role of the kind in the request flow */
 export type KindRole = 'source' | 'router' | 'compute' | 'data' | 'messaging' | 'external';
 
-/** Legacy category (5 groups) - still used by backend static analysis, k6 export */
+/** Legacy category (5 groups) - kept for reading old diagrams */
 export type LegacyCategory = 'Entry Point' | 'Traffic Manager' | 'Compute' | 'Storage' | 'Middleware';
 
 /** Definition of a resource parameter. All parameters are numeric so the backend maps them directly to Dictionary<string, double>. */
@@ -52,6 +52,8 @@ export interface ParamDefinition {
   /** Shown directly on the node card */
   headline?: boolean;
   help?: string;
+  /** A fixed set of choices shown as a dropdown; the stored value is still a number */
+  options?: Array<{ value: number; label: string }>;
 }
 
 export interface KindDefinition {

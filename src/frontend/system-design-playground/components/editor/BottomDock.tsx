@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 import { useLiveSimStore } from '../../stores/useLiveSimStore';
-import { formatCount, formatMs, formatPercent, formatRate, formatSimTime } from '../../simulation/format';
+import { formatCost, formatCount, formatMs, formatPercent, formatRate, formatSimTime } from '../../simulation/format';
 import { LiveCharts } from './LiveCharts';
 import { EventLog } from './SimPopovers';
 
@@ -100,6 +100,7 @@ export const BottomDock: React.FC<{
               <Readout label="req/s" value={formatRate(g.throughput)} />
               <Readout label="p99" value={formatMs(g.p99LatencyMs)} tone={p99Tone} />
               <Readout label="failed" value={formatPercent(g.errorRate)} tone={errorTone} />
+              <Readout label="cost/mo" value={formatCost(g.costPerMonth)} />
             </>
           )}
           <button type="button" onClick={onToggle} className="p-1 text-muted hover:text-ink" title={open ? 'Collapse dock' : 'Expand dock'}>
@@ -122,6 +123,7 @@ export const BottomDock: React.FC<{
                 <MetricCard label="p99" value={formatMs(g?.p99LatencyMs)} hint="latency" tone={p99Tone} />
                 <MetricCard label="Failed" value={g ? formatPercent(g.errorRate) : '—'} hint="of requests" tone={errorTone} />
                 <MetricCard label="Active" value={g ? formatCount(g.inFlight) : '—'} hint="requests in flight" />
+                <MetricCard label="Cost" value={g ? `${formatCost(g.costPerMonth)}/mo` : '—'} hint="estimated at this load" />
               </div>
             ))}
           {tab === 'trends' && <LiveCharts />}

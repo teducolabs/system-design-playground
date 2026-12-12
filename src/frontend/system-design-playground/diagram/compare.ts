@@ -2,6 +2,7 @@ import { getKind } from '../catalog';
 import { SimulationEngine, TICK_SECONDS } from '../simulation/engine';
 import type { LoadProfileId, SimGraph } from '../simulation/types';
 import { componentOf, kindLabel, type Diagram, type DiagramNode } from './model';
+import { resolveEdgeParams } from '../catalog/edgeParams';
 
 // ============================================
 // Compare two diagram versions directly in the browser:
@@ -96,6 +97,8 @@ export interface RunSummary {
   hottestNode: string | null;
   crashes: number;
   sourceCount: number;
+  /** Estimated monthly cost in USD at the load of the run */
+  costPerMonth: number;
 }
 
 export function diagramToSimGraph(diagram: Diagram): SimGraph {
@@ -104,7 +107,7 @@ export function diagramToSimGraph(diagram: Diagram): SimGraph {
     nodes: diagram.nodes.map((n) => ({ id: n.id, kind: n.kind, label: n.label, params: n.params, ...(n.zone ? { zone: n.zone } : {}) })),
     edges: diagram.edges
       .filter((e) => ids.has(e.source) && ids.has(e.target) && e.source !== e.target)
-      .map((e) => ({ id: e.id, source: e.source, target: e.target, weight: e.weight && e.weight > 0 ? e.weight : 1, latencyMs: e.latencyMs ?? 0 })),
+      .map((e) => ({ id: e.id, source: e.source, target: e.target, ...resolveEdgeParams(e) })),
   };
 }
 
@@ -152,5 +155,6 @@ export function runHeadless(diagram: Diagram, seconds: number, loadProfile: Load
     hottestNode: label,
     crashes: engine.crashCount,
     sourceCount,
+    costPerMonth: mean(g.map((x) => x.costPerMonth)),
   };
 }

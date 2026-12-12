@@ -6,7 +6,7 @@ import { scenarioApi, type ScenarioDto } from '../services/api';
 import { componentOf, kindLabel, parseDiagram, type Diagram, type DiagramNode } from '../diagram/model';
 import { diffDiagrams, isEmptyDiff, runHeadless, type DiagramDiff, type RunSummary } from '../diagram/compare';
 import { LOAD_PROFILES, isLoadProfileId, type LoadProfileId } from '../simulation/loadProfiles';
-import { formatMs, formatPercent, formatRate } from '../simulation/format';
+import { formatCost, formatMs, formatPercent, formatRate } from '../simulation/format';
 import { KindIcon } from '../components/editor/ui';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
@@ -149,6 +149,7 @@ const METRICS: MetricDef[] = [
   { label: 'Error rate', value: (r) => r.errorRate, format: (v) => (v === null ? '—' : formatPercent(v)), higherIsBetter: false },
   { label: 'Peak utilization', value: (r) => r.peakUtilization, format: (v) => (v === null ? '—' : `${Math.round(v * 100)}%`), higherIsBetter: false },
   { label: 'Crashes', value: (r) => r.crashes, format: (v) => (v === null ? '—' : String(v)), higherIsBetter: false },
+  { label: 'Cost / month', value: (r) => r.costPerMonth, format: (v) => (v === null ? '—' : formatCost(v)), higherIsBetter: false },
 ];
 
 /** Relative differences under 3% count as equal (random simulation noise) */

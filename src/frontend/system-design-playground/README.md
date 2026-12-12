@@ -6,7 +6,7 @@ Brand name, tagline, URL and logo paths live in `config/brand.ts`; see [docs/BRA
 ```bash
 npm install
 npm run dev        # http://localhost:3000  (API: VITE_API_BASE_URL from .env.development / .env.production)
-npm test           # vitest: engine, templates, catalog, compare, k6
+npm test           # vitest: engine, templates, catalog, compare
 npm run build
 ```
 
@@ -22,6 +22,5 @@ npm run build
 | `stores/useDocumentStore.ts` | Open diagram (id, name), Save / Save version / restore, localStorage draft |
 | `components/editor/` | Canvas, node cards, request/response edges, library, properties panel, control bar, charts, dialogs |
 | `config/brand.ts`, `components/BrandLogo.tsx` | Brand constants and the logo mark / wordmark components |
-| `utils/exportK6.ts` | Generates a k6 script from traffic sources – see `docs/K6_EXPORT_FEATURE.md` |
 
 Data format: `docs/DATA_STRUCTURE.md`. Endpoint: `docs/API_DOCUMENTATION.md`.

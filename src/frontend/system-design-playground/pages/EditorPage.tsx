@@ -5,24 +5,23 @@ import { Loader2, MousePointerClick } from 'lucide-react';
 import { EditorCanvas } from '../components/editor/EditorCanvas';
 import { LibraryPanel, SideRail, type SidebarMode } from '../components/editor/LibraryPanel';
 import { PropertiesPanel } from '../components/editor/PropertiesPanel';
+import { EdgePanel } from '../components/editor/EdgePanel';
 import { LessonCard } from '../components/editor/LessonCard';
 import { BottomDock, type DockTab } from '../components/editor/BottomDock';
 import { ProjectBar, SimBar } from '../components/editor/TopBar';
 import { SaveDiagramDialog, SaveVersionDialog } from '../components/editor/Dialogs';
 import { VersionHistoryDialog } from '../components/editor/VersionHistoryDialog';
 import { toast } from '../components/Toast';
-import { useDiagramStore, useSelectedNode } from '../stores/useDiagramStore';
+import { useDiagramStore, useSelectedEdge, useSelectedNode } from '../stores/useDiagramStore';
 import { useLiveSimStore } from '../stores/useLiveSimStore';
 import { startScratchAutosave, useDocumentStore } from '../stores/useDocumentStore';
 import { useLiveSimulationSync } from '../hooks/useLiveSimulationSync';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { parseDiagram } from '../diagram/model';
-import { runHeadless } from '../diagram/compare';
 import { findTemplate } from '../templates/templates';
 import { ensureGuest, getConsent, getLastOpened, LAST_OPENED_DRAFT } from '../services/localStore';
 import { diagramApi } from '../services/api';
 import { exportCanvasToPng } from '../utils/exportCanvas';
-import { downloadK6Script, exportToK6 } from '../utils/exportK6';
 
 type DialogId = 'save' | 'version' | 'history' | null;
 
@@ -54,6 +53,7 @@ const EditorLayout: React.FC = () => {
   const isNew = searchParams.has('new');
   const isDraft = searchParams.has('draft');
   const selectedNode = useSelectedNode();
+  const selectedEdge = useSelectedEdge();
   const diagramId = useDocumentStore((s) => s.diagramId);
   const loading = useDocumentStore((s) => s.loading);
   const loadError = useDocumentStore((s) => s.loadError);
@@ -163,20 +163,6 @@ const EditorLayout: React.FC = () => {
     }
   };
 
-  const exportK6 = () => {
-    try {
-      const diagram = useDiagramStore.getState().getDiagram();
-      const loadProfile = useLiveSimStore.getState().loadProfile;
-      // p95 threshold = simulated p95 at baseline load, plus 50% headroom for real-environment differences
-      const simulated = runHeadless(diagram, 30);
-      const p95 = simulated.p95LatencyMs ? simulated.p95LatencyMs * 1.5 : undefined;
-      downloadK6Script(exportToK6(diagram, { loadProfile, p95ThresholdMs: p95 }), 'load-test.js');
-      toast.success(p95 ? `k6 script exported (p95 threshold ${Math.ceil(p95)} ms from the simulation)` : 'k6 script exported');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'k6 export failed');
-    }
-  };
-
   // Warn when closing the tab if a saved diagram has unsaved changes (drafts are already autosaved locally)
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -216,7 +202,6 @@ const EditorLayout: React.FC = () => {
           onHistory={() => setDialog('history')}
           onExportJson={exportJson}
           onImportJson={() => importRef.current?.click()}
-          onExportK6={exportK6}
         />
       </header>
 
@@ -232,7 +217,7 @@ const EditorLayout: React.FC = () => {
         </main>
 
         <aside className="w-[300px] shrink-0 border-l border-border bg-surface flex flex-col min-h-0" aria-label="Inspector">
-          {selectedNode ? <PropertiesPanel node={selectedNode} /> : <InspectorIdle />}
+          {selectedNode ? <PropertiesPanel node={selectedNode} /> : selectedEdge ? <EdgePanel edge={selectedEdge} /> : <InspectorIdle />}
         </aside>
       </div>
 
@@ -289,7 +274,7 @@ const InspectorIdle: React.FC = () => {
     <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 text-center">
       <MousePointerClick className="w-6 h-6 text-gray-300" />
       <p className="text-[13px] font-medium text-ink">Nothing selected</p>
-      <p className="text-[12px] text-muted leading-snug">Click a component on the canvas to tune its parameters, inject faults or duplicate it.</p>
+      <p className="text-[12px] text-muted leading-snug">Click a component to tune its parameters, inject faults or duplicate it. Click a connection to set its timeout, retries and circuit breaker.</p>
     </div>
   );
 };

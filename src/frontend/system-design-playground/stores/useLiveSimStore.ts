@@ -90,7 +90,7 @@ function createWorker(onMessage: (message: WorkerResponse) => void, onError: (me
 }
 
 function hasFault(faults: NodeFaults): boolean {
-  return Boolean(faults.killed) || (faults.addedLatencyMs ?? 0) > 0 || (faults.failRate ?? 0) > 0;
+  return Boolean(faults.killed) || (faults.addedLatencyMs ?? 0) > 0 || (faults.failRate ?? 0) > 0 || (faults.poisonRate ?? 0) > 0;
 }
 
 export const useLiveSimStore = create<LiveSimState>()((set, get) => {
