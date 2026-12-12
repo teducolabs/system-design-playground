@@ -82,6 +82,9 @@ export const MESSAGING_KINDS: ReadonlySet<ComponentKindId> = new Set<ComponentKi
 /** Kinds with a memory model that can crash from running out of RAM */
 export const MEMORY_KINDS: ReadonlySet<ComponentKindId> = new Set<ComponentKindId>(['server', 'serverGroup', 'worker']);
 
+/** Kinds whose content can be flushed (manually or by a template script); a flushed cache misses everything, then warms up */
+export const FLUSHABLE_KINDS: ReadonlySet<ComponentKindId> = new Set<ComponentKindId>(['cache', 'cdn']);
+
 function base(overrides: Partial<NodeSpec>): NodeSpec {
   return {
     mode: 'infinite',

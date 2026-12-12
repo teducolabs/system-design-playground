@@ -31,8 +31,8 @@ const eventsOf = (run: Run, kind: SimEvent['kind'], nodeId?: string) =>
   run.events.filter((e) => e.kind === kind && (nodeId === undefined || e.nodeId === nodeId));
 
 describe('templates', () => {
-  it('has 9 templates with unique ids, and every node uses a component from the catalog', () => {
-    expect(TEMPLATES).toHaveLength(9);
+  it('has 11 templates with unique ids, and every node uses a component from the catalog', () => {
+    expect(TEMPLATES).toHaveLength(11);
     expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
     for (const template of TEMPLATES) {
       const ids = new Set(template.nodes.map((n) => n.id));
@@ -136,5 +136,30 @@ describe('templates', () => {
     expect(crashes[0].t).toBeGreaterThanOrEqual(30);
     expect(run.at[140].global.throughput).toBeGreaterThan(45);
     expect(run.at[140].global.errorRate).toBeLessThan(0.01);
+  });
+
+  it('tedushop: the two product APIs saturate first while PostgreSQL stays far from its limit', () => {
+    const run = runTemplate('tedushop');
+    expect(run.at[60].global.errorRate).toBeLessThan(0.001);
+    expect(run.at[110].nodes.api1.status).toBe('critical');
+    expect(eventsOf(run, 'overload', 'api1').length).toBeGreaterThan(0);
+    expect(eventsOf(run, 'overload', 'pg')).toHaveLength(0);
+    expect(run.at[150].nodes.pg.utilization).toBeLessThan(0.6);
+    expect(run.at[150].global.errorRate).toBeGreaterThan(0.05);
+    expect(run.at[150].nodes.checkout.status).not.toBe('critical');
+  });
+
+  it('flash sale: the short queue sheds load during the spike, instances arrive late, RabbitMQ absorbs the orders', () => {
+    const run = runTemplate('flash-sale');
+    expect(run.at[15].global.errorRate).toBeLessThan(0.001);
+    expect(run.at[35].global.errorRate).toBeGreaterThan(0.2);
+    expect(run.at[35].global.p95LatencyMs!).toBeLessThan(10000);
+    expect(eventsOf(run, 'crash')).toHaveLength(0);
+    expect(eventsOf(run, 'scaleOut', 'api')[0].t).toBeLessThan(30);
+    expect(eventsOf(run, 'instancesReady', 'api')[0].t).toBeGreaterThan(50);
+    expect(run.at[50].nodes.rabbit.backlog ?? 0).toBeGreaterThan(1000);
+    expect(run.at[110].nodes.rabbit.backlog ?? 0).toBeLessThan(10);
+    expect(eventsOf(run, 'overload', 'pg')).toHaveLength(0);
+    expect(run.at[110].global.errorRate).toBeLessThan(0.001);
   });
 });

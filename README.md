@@ -24,8 +24,9 @@ latency, errors, crashes and auto-restarts.
 - **Component library** – 224 components (AWS, GCP, Azure, open source, clients) grouped into 21 behavioural kinds
   such as load balancer, cache, queue, database and CDN.
 - **In-browser simulation** – a deterministic 0.1 s time-step engine running in a Web Worker, with queueing models,
-  load profiles (baseline, morning ramp, flash crowd, ramp-then-spike), fault injection, zone outages and a seedable RNG.
-- **Templates with lessons** – 9 reference architectures, each with an incident scenario and a lesson card.
+  load profiles (baseline, morning ramp, flash crowd, ramp-then-spike), fault injection (kill, latency, errors, cache flush), zone outages and a seedable RNG.
+- **Templates with lessons** – 11 reference architectures, each with an incident scenario and a lesson card, including
+  `tedushop` and `flash-sale` for the TEDU-70 labs. Open one directly with `/editor?template=<id>`.
 - **Versions & compare** – save snapshots of a diagram, restore them, and compare two versions side by side
   (structural diff plus a headless simulation run of both).
 - **Export** – PNG, JSON, and a ready-to-run [k6](https://k6.io) load-test script generated from the diagram.

@@ -64,6 +64,8 @@ interface LiveSimState {
   setPauseOnCrash: (enabled: boolean) => void;
   /** Toggle each fault type on a node; an undefined value removes that fault */
   setFault: (nodeId: string, patch: Partial<NodeFaults>) => void;
+  /** Empty a cache/CDN in the running simulation; does nothing when stopped */
+  flushCache: (nodeId: string) => void;
   markEventsRead: () => void;
   /** Send the current diagram to the worker if a change affects the simulation */
   resync: () => void;
@@ -222,6 +224,11 @@ export const useLiveSimStore = create<LiveSimState>()((set, get) => {
       else delete faults[nodeId];
       set({ faults });
       get().resync();
+    },
+
+    flushCache: (nodeId) => {
+      if (get().status === 'stopped') return;
+      send({ type: 'flushCache', nodeId });
     },
 
     markEventsRead: () => set({ unreadEvents: 0 }),
